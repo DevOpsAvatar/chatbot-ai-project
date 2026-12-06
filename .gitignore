@@ -12,3 +12,4 @@ tfplan
 *.pem
 *.key
 sbom.json
+teardown.log
