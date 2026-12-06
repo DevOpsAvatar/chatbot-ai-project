@@ -1,0 +1,31 @@
+# Teardown
+
+First, save every screenshot, and check `git status`.
+
+```bash
+./scripts/teardown.sh | tee teardown.log
+```
+It deletes the ArgoCD app and Ingress (removing the ALB Terraform does not know about), waits, runs `terraform destroy` (type `yes`; CloudFront takes a while), removes leftover log groups, and lists what remains.
+
+## If destroy gets stuck
+| Problem | Fix |
+|---|---|
+| VPC or subnet `DependencyViolation` | EC2 console: delete leftover `k8s-` load balancers, target groups, security groups, network interfaces; re-run |
+| Application stuck deleting | check the LB controller is still running; as a last resort remove the finalizer and delete the ALB by hand |
+| State lost | delete by the tag `Project=chatbot-ai` using Resource Groups > Tag Editor |
+
+## Verify
+```bash
+./scripts/verify-clean.sh
+```
+All sections should be empty, apart from things you had before this project. Also check:
+- Console region selector: us-east-1 (and no stray resources elsewhere)
+- RDS automated backups and snapshots, EBS snapshots
+- CloudWatch log groups
+- KMS: the EKS key shows "pending deletion"
+- AWS Budgets: keep the alert a few days
+- Next day and again after 3 days: Bills and Cost Explorer show no new usage
+
+Also revoke the Slack webhook, Gmail app password and SonarQube token if you no longer need them, and remove the repo variables.
+
+📸 `14-teardown/01-destroy-complete.png`, `02-verify-clean.png`, `03-bills-next-day.png`

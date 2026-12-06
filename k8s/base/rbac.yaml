@@ -1,0 +1,25 @@
+# Developers can look and read logs. No exec, no Secrets, no writes: changes go through Git.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: chatbot-viewer
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, services, events, configmaps]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: chatbot-viewer
+subjects:
+  - kind: Group
+    name: chatbot-developers
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: chatbot-viewer
+  apiGroup: rbac.authorization.k8s.io

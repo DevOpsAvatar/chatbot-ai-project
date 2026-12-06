@@ -1,0 +1,140 @@
+name: ci-cd
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TRIVY: aquasec/trivy:0.69.3 # known-safe release; pin by digest (guide, stage 4)
+  GITLEAKS: ghcr.io/gitleaks/gitleaks:v8.24.0
+
+jobs:
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: docker run --rm -v "$PWD:/repo" "$GITLEAKS" git /repo --redact --verbose
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -r app/requirements-dev.txt
+      - run: ruff check app
+      - run: pytest --cov=app --cov-report=xml
+      - run: pip-audit -r app/requirements.txt
+      - name: SonarQube Cloud
+        if: ${{ env.SONAR_TOKEN != '' }}
+        uses: SonarSource/sonarqube-scan-action@v6
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  iac-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Misconfiguration scan (report only for Terraform)
+        run: docker run --rm -v "$PWD:/src" "$TRIVY" config --severity HIGH,CRITICAL /src/terraform
+      - name: Kubernetes manifests (blocking)
+        run: docker run --rm -v "$PWD:/src" "$TRIVY" config --severity CRITICAL --exit-code 1 /src/k8s
+
+  build-and-release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AWS_ROLE_ARN != ''
+    needs: [secrets-scan, test, iac-scan]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # AWS OIDC and keyless signing
+    env:
+      IMAGE: ${{ vars.ECR_REPOSITORY }}
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+      - uses: aws-actions/amazon-ecr-login@v2
+      - run: docker build --pull -t "$IMAGE:$TAG" app
+      - name: Smoke test the container
+        run: |
+          docker run -d --name smoke -p 8000:8000 "$IMAGE:$TAG"
+          curl -sf --retry 15 --retry-delay 2 --retry-all-errors http://localhost:8000/health
+          docker rm -f smoke
+      - name: Block fixable HIGH and CRITICAL vulnerabilities
+        run: >
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY"
+          image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE:$TAG"
+      - name: SBOM
+        run: >
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY"
+          image --format cyclonedx "$IMAGE:$TAG" > sbom.json
+      - uses: actions/upload-artifact@v4
+        with: { name: sbom, path: sbom.json }
+      - name: Push (skip if this commit was already pushed)
+        run: |
+          aws ecr describe-images --repository-name "${IMAGE#*/}" --image-ids imageTag="$TAG" >/dev/null 2>&1 \
+            || docker push "$IMAGE:$TAG"
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign image
+        run: |
+          DIGEST=$(aws ecr describe-images --repository-name "${IMAGE#*/}" --image-ids imageTag="$TAG" --query 'imageDetails[0].imageDigest' --output text)
+          cosign sign --yes "$IMAGE@$DIGEST"
+
+  deploy-dev:
+    needs: build-and-release
+    runs-on: ubuntu-latest
+    environment: development
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: ./scripts/promote.sh dev "${{ vars.ECR_REPOSITORY }}:${{ github.sha }}"
+
+  deploy-staging:
+    needs: deploy-dev
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: ./scripts/promote.sh staging "${{ vars.ECR_REPOSITORY }}:${{ github.sha }}"
+
+  deploy-prod:
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: ./scripts/promote.sh prod "${{ vars.ECR_REPOSITORY }}:${{ github.sha }}"
+
+  notify:
+    if: always() && github.event_name != 'pull_request'
+    needs: [secrets-scan, test, iac-scan, build-and-release, deploy-dev, deploy-staging, deploy-prod]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          HOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
+          RESULT: ${{ contains(needs.*.result, 'failure') && 'FAILED' || 'succeeded' }}
+          URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -z "$HOOK" ] || curl -sf -X POST -H 'Content-type: application/json' \
+            --data "{\"text\":\"chatbot-ai pipeline $RESULT: $URL\"}" "$HOOK"

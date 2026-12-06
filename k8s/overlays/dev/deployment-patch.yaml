@@ -1,0 +1,12 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chatbot
+spec:
+  replicas: 1
+  template:
+    spec:
+      containers:
+        - name: chatbot
+          env:
+            - { name: APP_ENV, value: dev }

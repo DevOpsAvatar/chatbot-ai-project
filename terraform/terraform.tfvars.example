@@ -1,0 +1,3 @@
+github_repo = "YOUR_GITHUB_USERNAME/chatbot-ai-project"
+alert_email = "you@gmail.com"
+my_ip_cidr  = "203.0.113.10/32" # curl -s https://checkip.amazonaws.com

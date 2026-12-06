@@ -1,0 +1,72 @@
+# Decisions and trade-offs
+
+## Platform
+| Choice | Why | Trade-off | Alternative |
+|---|---|---|---|
+| EKS only | one orchestrator; ArgoCD and the K8s drill need Kubernetes | control-plane fee, more to learn | ECS Fargate: simpler, no control-plane fee, but ArgoCD does not deploy to it. Dropped to avoid running two platforms |
+| Managed node group, 2 x m7i-flex.large | room for monitoring and ArgoCD | fixed size; max 4 but no node autoscaler installed | Karpenter (better scaling, more setup); Fargate |
+| Terraform with community modules | less code, maintained defaults | less visibility into each resource | hand-written resources; eksctl |
+
+## Network
+| Choice | Why | Trade-off |
+|---|---|---|
+| 2 AZs | survives one zone failing | cross-zone data charges; 3 AZs gives more headroom |
+| Public / private / data subnets | only the ALB and NAT face the internet | more routing to understand |
+| NAT gateway per AZ | no cross-zone dependency for egress | doubles NAT cost. One NAT is cheaper but is a single point of failure |
+| NACLs plus security groups | second, subnet-level layer | stateless, need ephemeral ports, easy to break replication. Private subnets keep the default NACL |
+| S3 gateway endpoint | free; ECR layer downloads skip NAT | S3 only. Interface endpoints for ECR, STS, logs cost per hour |
+| VPC Flow Logs, 7 days | network forensics | log ingestion cost |
+
+## Traffic, availability and DR
+| Choice | Why | Trade-off |
+|---|---|---|
+| ALB via AWS Load Balancer Controller | native, multi-AZ, health checks. The brief's community ingress-nginx was retired in March 2026 | AWS-specific annotations |
+| CloudFront | HTTPS without owning a domain, edge caching, WAF attach point | slow to deploy; HTTP between CloudFront and ALB |
+| AWS WAF on CloudFront | managed OWASP-style rules and rate limit | monthly and per-request cost; false positives |
+| ALB open only to the CloudFront prefix list | blocks direct access | any CloudFront distribution is in that list. Add a secret origin header or VPC origins for stronger isolation |
+| S3 failover page | something to show when the origin is down | origin failover covers GET/HEAD only, not chat POSTs |
+| RDS Multi-AZ | automatic standby failover | about double the instance cost; standby serves no reads |
+| Valkey with replica | automatic cache failover | second node cost; cache is rebuildable so one node is defensible |
+| Rolling update, maxUnavailable 0 | no capacity drop, built in | no instant switch-back. Blue/green or canary (Argo Rollouts) gives that for more resources and setup |
+
+**HTTP origin:** traffic from CloudFront to the ALB is not encrypted. Do not send real personal data. With a domain, add an ACM certificate and an HTTPS listener.
+
+**DR scope:** this is high availability in one region, not regional disaster recovery. Rebuild is Terraform plus Git; data recovery relies on 1 day of RDS backups, and teardown deletes them. Regional DR would add cross-region snapshot copies, ECR replication, a second stack and DNS failover.
+
+## Route 53 and Cloudflare (design only: no domain)
+With a domain you would: create a Route 53 hosted zone, request an ACM certificate in us-east-1, add the name to CloudFront, create alias A/AAAA records, and optionally health-check failover records to a second region.
+
+Cloudflare could instead provide DNS, CDN and WAF in front of the ALB.
+| | AWS (Route 53 + CloudFront + WAF) | Cloudflare |
+|---|---|---|
+| Strength | IAM, Terraform and logs in one place; covered by AWS billing | generous free plan, DDoS protection, simple |
+| Weakness | pay per use | another vendor and set of credentials; advanced WAF is paid |
+
+Stacking Cloudflare in front of CloudFront gives two caches and two WAFs to debug, so pick one. This build uses AWS.
+
+**Do not cache chat responses at a CDN** (the brief suggests it): replies could be served to the wrong user and POSTs are not cacheable. Caching happens in Valkey, keyed on the message hash. That is still shared between users, so a real product would scope keys per user.
+
+## Delivery
+| Choice | Why | Trade-off |
+|---|---|---|
+| GitHub Actions | no CI server to run | tied to GitHub. Jenkins is flexible but needs hosting and patching. Maven is dropped: this is Python |
+| SonarQube Cloud | code quality with no server | free tier is for public code |
+| ECR instead of Docker Hub | IAM auth, same region, scan on push, immutable tags | AWS-only; storage cost |
+| ArgoCD pull-based GitOps | CI holds no cluster credentials; Git is the record; self-heal | one more system; manual hotfixes get reverted |
+| `deploy` branch for image tags | bot never writes to `main` | the branch must be protected too (see test 4) |
+
+## Environments
+| Choice | Why | Trade-off |
+|---|---|---|
+| dev, staging, prod as namespaces in one cluster | almost no extra cost | shared cluster, nodes and network: a cluster failure or upgrade hits all three. Companies often use separate accounts or clusters |
+| Build once, promote the same image and its config | what was tested is what ships | rendered manifests live on the `deploy` branch |
+| Manual approval before production only | simple gate | staging follows dev automatically with no cluster health check; the approver must look |
+| No database or cache in dev and staging | cost and setup time | staging will not catch database or cache problems |
+
+## Operations
+| Choice | Why | Trade-off |
+|---|---|---|
+| Secrets Manager + External Secrets | no secrets in Git; central rotation | pods need a restart to pick up changes; synced Secrets exist in the cluster; generated passwords are also in Terraform state |
+| EKS Pod Identity | per-controller IAM, no static keys | EKS-specific |
+| Prometheus + Grafana | standard Kubernetes metrics | uses node memory; no persistent storage here |
+| CloudWatch logs instead of ELK | one add-on; ELK is heavy for two nodes | ingestion cost, weaker search. Loki is the other lighter option |

@@ -1,0 +1,36 @@
+# kube-prometheus-stack. Replace dennischigozirim129@gmail.com (3 places).
+prometheus:
+  prometheusSpec:
+    retention: 1d
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+grafana:
+  defaultDashboardsEnabled: true
+alertmanager:
+  alertmanagerSpec:
+    secrets: [alerting]
+  config:
+    route:
+      receiver: "null"
+      group_by: [alertname]
+      group_wait: 15s
+      repeat_interval: 1h
+      routes:
+        - receiver: slack-and-gmail
+          matchers: ['alertname=~"Chatbot.*"']
+    receivers:
+      - name: "null"
+      - name: slack-and-gmail
+        slack_configs:
+          - api_url_file: /etc/alertmanager/secrets/alerting/slack_webhook
+            channel: "#alerts"
+            send_resolved: true
+            title: '{{ .CommonLabels.alertname }} ({{ .Status }})'
+            text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ "\n" }}{{ end }}'
+        email_configs:
+          - to: dennischigozirim129@gmail.com
+            from: dennischigozirim129@gmail.com
+            auth_username: dennischigozirim129@gmail.com
+            smarthost: smtp.gmail.com:587
+            auth_password_file: /etc/alertmanager/secrets/alerting/gmail_app_password
+            send_resolved: true

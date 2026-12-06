@@ -1,0 +1,46 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chatbot-dev
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    environment: dev
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chatbot-staging
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    environment: staging
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chatbot-prod
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    environment: prod
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+---
+# stop non-production from starving production
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: limits
+  namespace: chatbot-dev
+spec:
+  hard: { pods: "4", requests.cpu: 500m, requests.memory: 512Mi, limits.memory: 1Gi }
+---
+# stop non-production from starving production
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: limits
+  namespace: chatbot-staging
+spec:
+  hard: { pods: "4", requests.cpu: 500m, requests.memory: 512Mi, limits.memory: 1Gi }

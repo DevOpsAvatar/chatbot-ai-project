@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ada · AI Chat</title>
+<style>
+:root{--bg:#eef0fb;--card:#fff;--text:#1b1d2e;--muted:#6b7089;--line:#e4e6f2;--bot:#f2f3fb;--a1:#5b4bdb;--a2:#8b5cf6;--err:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1020;--card:#181a2e;--text:#eceefd;--muted:#9ca1c0;--line:#2a2d48;--bot:#232641;--err:#ffb4ab}}
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);height:100dvh;display:grid;place-items:center;
+ background:radial-gradient(circle at 15% 10%,rgba(139,92,246,.28),transparent 45%),radial-gradient(circle at 90% 90%,rgba(91,75,219,.22),transparent 45%),var(--bg)}
+main{width:min(760px,100%);height:min(860px,100%);display:flex;flex-direction:column;background:var(--card);overflow:hidden}
+@media (min-width:640px){main{height:min(860px,94dvh);border:1px solid var(--line);border-radius:24px;box-shadow:0 24px 70px rgba(30,20,90,.18)}}
+header{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.avatar{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:#fff;font-weight:700;background:linear-gradient(135deg,var(--a1),var(--a2));flex:none}
+h1{font-size:1.05rem}
+.status{font-size:.8rem;color:var(--muted)}
+.status::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#9ca3af;margin-right:6px}
+.status.on::before{background:#22c55e}.status.off::before{background:#ef4444}
+button{font:inherit;cursor:pointer;color:inherit;background:none;border:1px solid var(--line);border-radius:12px;padding:7px 12px}
+button:hover{border-color:var(--a2)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--a2);outline-offset:2px}
+#clear{margin-left:auto;font-size:.85rem}
+#log{flex:1;overflow-y:auto;padding:20px 16px;display:flex;flex-direction:column;gap:14px}
+.welcome{margin:auto;text-align:center;max-width:440px}
+.welcome h2{font-size:1.6rem;margin-bottom:6px}
+.welcome p{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:18px}
+.chips button{font-size:.9rem}
+.msg{max-width:min(85%,520px);animation:in .2s ease-out}
+.bubble{padding:10px 14px;border-radius:18px;background:var(--bot);white-space:pre-wrap;overflow-wrap:anywhere;border-bottom-left-radius:6px}
+.user{align-self:flex-end}
+.user .bubble{color:#fff;background:linear-gradient(135deg,var(--a1),#7c4ddb);border-radius:18px 18px 6px 18px}
+.meta{font-size:.72rem;color:var(--muted);margin:4px 6px 0}
+.user .meta{text-align:right}
+.error .bubble{border:1px solid var(--err);color:var(--err);background:none}
+.error button{margin-top:8px;color:var(--text)}
+.typing{display:flex;gap:5px;padding:15px 16px}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:dot 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes dot{50%{transform:translateY(-5px);opacity:.4}}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+form{border-top:1px solid var(--line);padding:12px 16px calc(10px + env(safe-area-inset-bottom))}
+.composer{display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;font:inherit;color:inherit;background:var(--bot);border:1px solid var(--line);border-radius:16px;padding:11px 14px;resize:none;max-height:140px;min-width:0}
+#send{background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff;border:0;border-radius:16px;height:48px;padding:0 20px;font-weight:600}
+.foot{display:flex;justify-content:space-between;gap:12px;font-size:.72rem;color:var(--muted);margin-top:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="avatar" aria-hidden="true">A</div>
+    <div><h1>Ada</h1><div class="status" id="status">Connecting…</div></div>
+    <button type="button" id="clear">Clear chat</button>
+  </header>
+  <div id="log" role="log" aria-live="polite"></div>
+  <form id="form">
+    <div class="composer">
+      <label class="sr" for="input">Message</label>
+      <textarea id="input" rows="1" maxlength="1000" placeholder="Message Ada…"></textarea>
+      <button id="send" disabled>Send</button>
+    </div>
+    <div class="foot"><span>Demo project: don't share personal information.</span><span id="count">0/1000</span></div>
+  </form>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const log = $('log'), input = $('input'), send = $('send');
+const prompts = ['What can you do?', 'Explain Kubernetes simply', 'What is GitOps?', 'Give me a DevOps tip'];
+let busy = false, session = 0;
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;   // textContent only: replies are never run as HTML
+  return node;
+}
+const now = () => new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+const scroll = () => { log.scrollTop = log.scrollHeight; };
+
+function welcome() {
+  const box = el('div', 'welcome'), chips = el('div', 'chips');
+  box.append(el('h2', '', 'Hi, I\'m Ada 👋'), el('p', '', 'Ask me anything, or start with one of these.'), chips);
+  prompts.forEach(p => {
+    const b = el('button', '', p);
+    b.type = 'button';
+    b.onclick = () => submit(p);
+    chips.append(b);
+  });
+  log.replaceChildren(box);
+}
+
+function add(kind, text, meta) {
+  log.querySelector('.welcome')?.remove();
+  const msg = el('div', 'msg ' + kind);
+  msg.append(el('div', 'bubble', text), el('div', 'meta', meta || now()));
+  log.append(msg);
+  scroll();
+  return msg;
+}
+
+function refresh() {
+  $('count').textContent = input.value.length + '/1000';
+  send.disabled = busy || !input.value.trim();
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight + 2, 140) + 'px';
+}
+
+async function ask(message) {
+  const mine = session;
+  busy = true;
+  refresh();
+  const typing = el('div', 'msg');
+  const dots = el('div', 'bubble typing');
+  dots.setAttribute('aria-label', 'Ada is typing');
+  dots.append(el('i'), el('i'), el('i'));
+  typing.append(dots);
+  log.append(typing);
+  scroll();
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message}),
+      signal: AbortSignal.timeout(30000)
+    });
+    if (!res.ok) throw new Error(
+      res.status === 403 ? 'That message was blocked by the security filter.' :
+      res.status === 422 ? 'Messages must be 1 to 1000 characters.' :
+      'Ada is having trouble right now (error ' + res.status + ').');
+    const data = await res.json();
+    if (mine !== session) return;
+    const info = [now(), data.env || '', data.cached ? 'cached' : '', data.node ? 'node ' + data.node : ''].filter(Boolean).join(' · ');
+    add('bot', data.reply || '(empty reply)', info);
+    health(true);
+  } catch (err) {
+    if (mine !== session) return;
+    const text = err.name === 'TimeoutError' ? 'The reply took too long.' :
+                 err.name === 'TypeError' ? 'Can\'t reach the server. Check your connection.' : err.message;
+    const msg = add('error', text);
+    const retry = el('button', '', 'Retry');
+    retry.type = 'button';
+    retry.onclick = () => { if (!busy) { msg.remove(); ask(message); } };
+    msg.firstChild.append(el('br'), retry);
+    scroll();
+  } finally {
+    typing.remove();
+    if (mine === session) { busy = false; refresh(); }
+  }
+}
+
+function submit(text) {
+  text = text.trim();
+  if (!text || busy) return;
+  add('user', text);
+  input.value = '';
+  ask(text);
+}
+
+function health(ok) {
+  const s = $('status');
+  s.className = 'status ' + (ok ? 'on' : 'off');
+  s.textContent = ok ? 'Online' : 'Unavailable';
+}
+const check = () => fetch('/api/health', {cache: 'no-store'}).then(r => health(r.ok)).catch(() => health(false));
+
+$('form').onsubmit = e => { e.preventDefault(); submit(input.value); };
+input.oninput = refresh;
+input.onkeydown = e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) {
+    e.preventDefault();
+    submit(input.value);
+  }
+};
+$('clear').onclick = () => { session++; busy = false; welcome(); refresh(); input.focus(); };
+
+welcome();
+refresh();
+check();
+setInterval(check, 15000);
+</script>
+</body>
+</html>

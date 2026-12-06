@@ -1,0 +1,20 @@
+variable "region" { default = "us-east-1" }
+variable "name" { default = "chatbot-ai" }
+variable "kubernetes_version" { default = "1.36" }
+variable "node_instance_type" { default = "m7i-flex.large" }
+variable "github_repo" {
+  type        = string
+  description = "owner/repo, e.g. yourname/chatbot-ai-project"
+}
+variable "alert_email" { type = string }
+variable "my_ip_cidr" {
+  type        = string
+  description = "Your public IP with /32. Only this IP can reach the Kubernetes API."
+}
+variable "db_multi_az" { default = true }
+variable "enable_guardduty" { default = true }
+variable "alb_dns_name" {
+  default     = ""
+  description = "Set after the Ingress creates the ALB; this switches on CloudFront and WAF."
+}
+variable "monthly_budget_usd" { default = "25" }

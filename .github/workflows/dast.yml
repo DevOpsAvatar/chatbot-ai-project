@@ -1,0 +1,19 @@
+name: dast
+on:
+  workflow_dispatch:
+    inputs:
+      url: { description: "CloudFront URL", required: true }
+permissions:
+  contents: read
+jobs:
+  zap:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          TARGET: ${{ inputs.url }}
+        run: |
+          mkdir wrk && chmod 777 wrk
+          docker run --rm -v "$PWD/wrk:/zap/wrk" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t "$TARGET" -r zap.html -I
+      - uses: actions/upload-artifact@v4
+        with: { name: zap-report, path: wrk/zap.html }

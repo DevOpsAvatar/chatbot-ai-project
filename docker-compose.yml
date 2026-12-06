@@ -1,0 +1,18 @@
+services:
+  app:
+    build: ./app
+    ports: ["8000:8000"]
+    environment:
+      DB_HOST: db
+      DB_PASSWORD: local-only
+      DB_SSLMODE: disable
+      REDIS_HOST: redis
+    depends_on: [db, redis]
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: chatbot
+      POSTGRES_PASSWORD: local-only
+      POSTGRES_DB: chatbot
+  redis:
+    image: valkey/valkey:8-alpine

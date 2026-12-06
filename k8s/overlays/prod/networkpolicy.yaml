@@ -1,0 +1,23 @@
+# Added to the base policies: ALB and Prometheus in, database and cache out
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: chatbot-prod
+spec:
+  podSelector:
+    matchLabels: { app: chatbot }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - ipBlock: { cidr: 10.0.0.0/24 }
+        - ipBlock: { cidr: 10.0.1.0/24 }
+      ports: [{ port: 8000 }]
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+      ports: [{ port: 8000 }]
+  egress:
+    - to:
+        - ipBlock: { cidr: 10.0.48.0/24 }
+        - ipBlock: { cidr: 10.0.49.0/24 }
+      ports: [{ port: 5432 }, { port: 6379 }]
