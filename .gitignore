@@ -13,3 +13,4 @@ tfplan
 *.key
 sbom.json
 teardown.log
+*.log
