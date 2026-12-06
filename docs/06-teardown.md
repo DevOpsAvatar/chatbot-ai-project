@@ -7,11 +7,19 @@ First, save every screenshot, and check `git status`.
 ```
 It deletes the ArgoCD app and Ingress (removing the ALB Terraform does not know about), waits, runs `terraform destroy` (type `yes`; CloudFront takes a while), removes leftover log groups, and lists what remains.
 
+## Last: delete the Terraform state storage
+`teardown.sh` leaves the state bucket and lock table, because `terraform destroy` needs them. Once it has finished and `terraform state list` is empty:
+```bash
+./scripts/destroy-state.sh
+```
+It refuses to run while Terraform still manages resources, asks you to type `delete-state`, then removes every object version, the bucket and the table. Skip this and about a cent a month is left behind, but a lasting leftover is untidy.
+
 ## If destroy gets stuck
 | Problem | Fix |
 |---|---|
 | VPC or subnet `DependencyViolation` | EC2 console: delete leftover `k8s-` load balancers, target groups, security groups, network interfaces; re-run |
 | Application stuck deleting | check the LB controller is still running; as a last resort remove the finalizer and delete the ALB by hand |
+| Destroy says the state bucket is missing | do not run `destroy-state.sh` first. If it happened, the state is gone: use the next row |
 | State lost | delete by the tag `Project=chatbot-ai` using Resource Groups > Tag Editor |
 
 ## Verify

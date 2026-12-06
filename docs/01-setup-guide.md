@@ -71,11 +71,28 @@ Branch protection: for a solo lab, block force pushes and deletion on `main`. In
 📸 `02-github/01-repo.png`, `02-first-run.png`, `03-sonarqube.png`, `04-security-settings.png`, `05-environments.png`
 
 ## Stage 3: Infrastructure with Terraform (billing starts)
+
+### Step 0: bootstrap remote state
+Terraform keeps a state file recording what it built. We store it in S3 (versioned, encrypted, private) with a DynamoDB table so two runs can't write it at once. Terraform can't create its own state bucket, so a script does it first. It costs a few cents at most.
+```bash
+./scripts/bootstrap-state.sh          # safe to re-run
+```
+It prints the bucket and table names and writes `terraform/backend.hcl` (git-ignored; it holds your account ID, which is why the bucket name isn't in `backend.tf`). Run `init` after this step, never before. If you already ran `terraform init` or `plan` without it, there may be a local `terraform.tfstate`: use `-migrate-state` below to move it into S3.
+
+```bash
+terraform -chdir=terraform init -backend-config=backend.hcl            # new setup
+terraform -chdir=terraform init -backend-config=backend.hcl -migrate-state   # had local state; answer yes
+```
+You will see a warning that `dynamodb_table` is deprecated. It still works; see the decisions page.
+
+📸 `03-terraform/00-state-bootstrap.png` (blur the account ID in the bucket name)
+
+### Steps
 ```bash
 cp terraform/terraform.tfvars.example terraform/terraform.tfvars
 curl -s https://checkip.amazonaws.com     # put this /32 in my_ip_cidr
 nano terraform/terraform.tfvars
-terraform -chdir=terraform init
+terraform -chdir=terraform init -backend-config=backend.hcl   # skip if you already did this in step 0
 terraform -chdir=terraform validate
 terraform -chdir=terraform plan -out=tfplan    # read it
 terraform -chdir=terraform apply tfplan        # about 20-30 min

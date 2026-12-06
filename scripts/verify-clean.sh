@@ -16,3 +16,5 @@ run "Secrets"           aws secretsmanager list-secrets --query 'SecretList[].Na
 run "GuardDuty"         aws guardduty list-detectors --query 'DetectorIds'
 echo "== CloudFront";   aws cloudfront list-distributions --query 'DistributionList.Items[].Id' --output text
 echo "== WAF";          aws wafv2 list-web-acls --scope CLOUDFRONT --region us-east-1 --query 'WebACLs[].Name' --output text
+echo "== State buckets (empty after destroy-state.sh)"; aws s3api list-buckets --query "Buckets[?starts_with(Name,'chatbot-ai-')].Name" --output text
+run "DynamoDB tables"   aws dynamodb list-tables --query 'TableNames'

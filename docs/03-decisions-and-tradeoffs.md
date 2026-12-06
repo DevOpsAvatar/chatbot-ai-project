@@ -63,6 +63,16 @@ Stacking Cloudflare in front of CloudFront gives two caches and two WAFs to debu
 | Manual approval before production only | simple gate | staging follows dev automatically with no cluster health check; the approver must look |
 | No database or cache in dev and staging | cost and setup time | staging will not catch database or cache problems |
 
+## Terraform state
+| Choice | Why | Trade-off |
+|---|---|---|
+| S3 bucket with versioning and encryption | state is never only on your laptop; old versions can be recovered | state holds the generated database and cache passwords in plain text, so access to the bucket equals access to those passwords |
+| DynamoDB lock table (pay per request) | stops two applies writing at once | the S3 backend's `dynamodb_table` setting is deprecated in favour of `use_lockfile = true` (S3-native locking, no table). Both work today; the table adds a service to create and delete |
+| Bucket name set at init, not in the file | the name contains the account ID and the repo is public | one extra init flag |
+| Bucket lives outside Terraform | Terraform can't manage the place its own state is stored | it must be deleted last in teardown, by script |
+
+To move to native locking later: replace the `dynamodb_table` line in `backend.tf` with `use_lockfile = true`, run `terraform init -reconfigure -backend-config=backend.hcl`, and delete the table.
+
 ## Operations
 | Choice | Why | Trade-off |
 |---|---|---|

@@ -4,8 +4,8 @@ terraform {
     aws    = { source = "hashicorp/aws", version = "~> 6.0" }
     random = { source = "hashicorp/random", version = "~> 3.6" }
   }
-  # Local state is used for this short-lived lab. State holds generated passwords:
-  # never commit it. For a long-lived project use an encrypted S3 backend with use_lockfile = true.
+  # State lives in S3 (see backend.tf). It holds generated database and cache passwords,
+  # so the bucket is private, encrypted and versioned. Never commit state files.
 }
 
 provider "aws" {

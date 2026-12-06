@@ -6,6 +6,8 @@ __pycache__/
 *.tfstate.*
 .terraform/
 terraform.tfvars
+terraform/backend.hcl
+*.tfstate.backup
 tfplan
 *.pem
 *.key

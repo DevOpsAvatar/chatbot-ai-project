@@ -45,7 +45,7 @@ k8s/                base plus dev, staging and prod overlays (kustomize)
 gitops/             ArgoCD project and application
 platform/           namespaces, secret store, monitoring values
 .github/            pipelines, Dependabot, CODEOWNERS
-scripts/            bootstrap, teardown, verify-clean
+scripts/            bootstrap, bootstrap-state, destroy-state, teardown, verify-clean, promote
 load-test/          k6
 docs/               guides, architecture, screenshots, reports
 ```
