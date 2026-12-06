@@ -34,7 +34,7 @@ jobs:
       - run: pip-audit -r app/requirements.txt
       - name: SonarQube Cloud
         if: ${{ env.SONAR_TOKEN != '' }}
-        uses: SonarSource/sonarqube-scan-action@v6
+        uses: SonarSource/sonarqube-scan-action@v8
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     env:
