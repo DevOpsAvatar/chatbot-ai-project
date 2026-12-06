@@ -17,14 +17,14 @@ jobs:
   secrets-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - run: docker run --rm -v "$PWD:/repo" "$GITLEAKS" git /repo --redact --verbose
 
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
@@ -43,7 +43,7 @@ jobs:
   iac-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Misconfiguration scan (report only for Terraform)
         run: docker run --rm -v "$PWD:/src" "$TRIVY" config --severity HIGH,CRITICAL /src/terraform
       - name: Kubernetes manifests (blocking)
@@ -60,7 +60,7 @@ jobs:
       IMAGE: ${{ vars.ECR_REPOSITORY }}
       TAG: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -100,7 +100,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - run: ./scripts/promote.sh dev "${{ vars.ECR_REPOSITORY }}:${{ github.sha }}"
 
@@ -111,7 +111,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - run: ./scripts/promote.sh staging "${{ vars.ECR_REPOSITORY }}:${{ github.sha }}"
 
@@ -122,7 +122,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - run: ./scripts/promote.sh prod "${{ vars.ECR_REPOSITORY }}:${{ github.sha }}"
 
