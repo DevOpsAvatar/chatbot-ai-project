@@ -21,7 +21,8 @@ resource "aws_guardduty_detector_feature" "eks_audit" {
 }
 
 resource "aws_cloudwatch_event_rule" "guardduty" {
-  name = "${var.name}-guardduty"
+  count = var.enable_guardduty ? 1 : 0
+  name  = "${var.name}-guardduty"
   event_pattern = jsonencode({
     source      = ["aws.guardduty"]
     detail-type = ["GuardDuty Finding"]
@@ -30,20 +31,77 @@ resource "aws_cloudwatch_event_rule" "guardduty" {
 }
 
 resource "aws_cloudwatch_event_target" "guardduty" {
-  rule = aws_cloudwatch_event_rule.guardduty.name
-  arn  = aws_sns_topic.alerts.arn
+  count = var.enable_guardduty ? 1 : 0
+  rule  = aws_cloudwatch_event_rule.guardduty[0].name
+  arn   = aws_sns_topic.alerts.arn
+}
+
+# ---- Threat detection without GuardDuty: EKS audit-log alarms (Free-plan friendly) ----
+locals {
+  audit_log_group = module.eks.cloudwatch_log_group_name
+  audit_detections = {
+    pod-exec = {
+      pattern = "{ ($.objectRef.resource = \"pods\") && ($.objectRef.subresource = \"exec\") && ($.verb = \"create\") }"
+      desc    = "Someone opened a shell (kubectl exec) in a pod"
+    }
+    secret-read = {
+      pattern = "{ ($.objectRef.resource = \"secrets\") && ($.objectRef.namespace = \"chatbot-prod\") && (($.verb = \"get\") || ($.verb = \"list\")) && ($.user.username != \"system:*\") }"
+      desc    = "A human or unexpected identity read secrets in chatbot-prod"
+    }
+    privileged-pod = {
+      pattern = "{ ($.objectRef.resource = \"pods\") && ($.verb = \"create\") && ($.requestObject.spec.hostNetwork = true) }"
+      desc    = "A pod was created with hostNetwork"
+    }
+  }
+}
+
+resource "aws_cloudwatch_log_metric_filter" "audit" {
+  for_each       = local.audit_detections
+  name           = "${var.name}-${each.key}"
+  log_group_name = local.audit_log_group
+  pattern        = each.value.pattern
+  metric_transformation {
+    name      = "${each.key}-count"
+    namespace = "${var.name}/audit"
+    value     = "1"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "audit" {
+  for_each            = local.audit_detections
+  alarm_name          = "${var.name}-audit-${each.key}"
+  alarm_description   = each.value.desc
+  namespace           = "${var.name}/audit"
+  metric_name         = "${each.key}-count"
+  statistic           = "Sum"
+  period              = 60
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+  depends_on          = [aws_cloudwatch_log_metric_filter.audit]
 }
 
 resource "aws_sns_topic_policy" "alerts" {
   arn = aws_sns_topic.alerts.arn
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Principal = { Service = "events.amazonaws.com" }
-      Action    = "sns:Publish"
-      Resource  = aws_sns_topic.alerts.arn
-    }]
+    Statement = [
+      {
+        Effect    = "Allow"
+        Principal = { Service = "events.amazonaws.com" }
+        Action    = "sns:Publish"
+        Resource  = aws_sns_topic.alerts.arn
+      },
+      {
+        Effect    = "Allow"
+        Principal = { Service = "cloudwatch.amazonaws.com" }
+        Action    = "sns:Publish"
+        Resource  = aws_sns_topic.alerts.arn
+        Condition = { StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.me.account_id } }
+      }
+    ]
   })
 }
 

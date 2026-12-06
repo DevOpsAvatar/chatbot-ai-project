@@ -217,7 +217,8 @@ Next: [break/fix tests](02-break-fix-tests.md).
 | Free plan rejects an instance type | `aws ec2 describe-instance-types --filters Name=free-tier-eligible,Values=true`; set `node_instance_type`. `c7i-flex.large` is the next choice |
 | RDS Multi-AZ or backup rejected | set `db_multi_az = false` (record that you lost DB failover) or upgrade the plan |
 | GitHub OIDC provider already exists | `terraform import aws_iam_openid_connect_provider.github <arn>` |
-| GuardDuty detector already exists | `enable_guardduty = false` |
+| GuardDuty `SubscriptionRequiredException` | Free plan blocks it. `enable_guardduty = false` is now the default; threat detection uses audit-log alarms |
+| `no such host` / `i/o timeout` on a hotspot | run `scripts/preflight.sh` (DNS, IP, clock, identity); if your IP changed, update `my_ip_cidr` and apply |
 | Ingress has no address | `kubectl -n kube-system logs deploy/aws-load-balancer-controller`; if AccessDenied, attach the IAM policy published for your controller version |
 | `chatbot-env` secret missing | `kubectl -n <namespace> describe externalsecret chatbot-env` |
 | `ImagePullBackOff` | did the pipeline push the tag shown in `rendered/<env>/all.yaml` on the `deploy` branch? |

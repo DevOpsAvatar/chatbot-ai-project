@@ -80,3 +80,8 @@ To move to native locking later: replace the `dynamodb_table` line in `backend.t
 | EKS Pod Identity | per-controller IAM, no static keys | EKS-specific |
 | Prometheus + Grafana | standard Kubernetes metrics | uses node memory; no persistent storage here |
 | CloudWatch logs instead of ELK | one add-on; ELK is heavy for two nodes | ingestion cost, weaker search. Loki is the other lighter option |
+
+## Threat detection on the Free plan
+| Choice | Why | Trade-off |
+|---|---|---|
+| EKS audit-log metric filters and CloudWatch alarms instead of GuardDuty | GuardDuty returned `SubscriptionRequiredException` on the Free plan. Upgrading to Paid is irreversible, so the project stays Free | only catches behaviour we wrote a rule for (exec into pods, secret reads, hostNetwork pods). No threat intelligence, no anomaly detection, no DNS or crypto-mining findings. GuardDuty on a Paid plan is the production answer |

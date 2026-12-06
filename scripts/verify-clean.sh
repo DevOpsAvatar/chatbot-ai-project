@@ -13,7 +13,8 @@ run "RDS snapshots"     aws rds describe-db-snapshots --query 'DBSnapshots[].DBS
 run "ElastiCache"       aws elasticache describe-replication-groups --query 'ReplicationGroups[].ReplicationGroupId'
 run "ECR repositories"  aws ecr describe-repositories --query 'repositories[].repositoryName'
 run "Secrets"           aws secretsmanager list-secrets --query 'SecretList[].Name'
-run "GuardDuty"         aws guardduty list-detectors --query 'DetectorIds'
+run "GuardDuty (may be blocked on Free plan)" aws guardduty list-detectors --query 'DetectorIds' || true
+run "Audit alarms"       aws cloudwatch describe-alarms --alarm-name-prefix chatbot-ai --query 'MetricAlarms[].AlarmName'
 echo "== CloudFront";   aws cloudfront list-distributions --query 'DistributionList.Items[].Id' --output text
 echo "== WAF";          aws wafv2 list-web-acls --scope CLOUDFRONT --region us-east-1 --query 'WebACLs[].Name' --output text
 echo "== State buckets (empty after destroy-state.sh)"; aws s3api list-buckets --query "Buckets[?starts_with(Name,'chatbot-ai-')].Name" --output text

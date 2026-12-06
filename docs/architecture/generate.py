@@ -36,7 +36,7 @@ NODES = {  # id: (label, x, y, w, h, kind)
     "sm": ("Secrets Manager\n+ External Secrets", 1360, 260, 220, 80, "ops"),
     "mon": ("Prometheus, Grafana,\nAlertmanager", 1360, 450, 220, 80, "ops"),
     "alert": ("Slack + Gmail", 1360, 590, 220, 60, "ops"),
-    "gd": ("GuardDuty, flow logs,\nEKS audit, CloudWatch", 1360, 700, 220, 80, "ops"),
+    "gd": ("Audit-log alarms, flow logs,\nCloudWatch", 1360, 700, 220, 80, "ops"),
     "cost": ("AWS Budgets\n+ email", 1360, 830, 220, 70, "ops"),
 }
 EDGES = [  # from, to, label, colour, waypoints (box edge to box edge)

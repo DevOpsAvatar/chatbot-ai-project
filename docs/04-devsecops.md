@@ -8,11 +8,11 @@
 | Image | slim multi-stage, non-root, OS updates, Trivy gate | distroless |
 | IaC | Trivy config scan | make Terraform findings blocking after triage |
 | GitOps | AppProject limits repo, namespace and kinds | SSO, disable ArgoCD admin |
-| Kubernetes | Pod Security `restricted`, read-only filesystem, no capabilities, no API token, requests/limits, PDB | Kyverno policies, GuardDuty Runtime Monitoring |
+| Kubernetes | Pod Security `restricted`, read-only filesystem, no capabilities, no API token, requests/limits, PDB | Kyverno policies, GuardDuty Runtime Monitoring (Paid plan) |
 | Network | private subnets, NACLs, security groups, default-deny NetworkPolicy, API limited to your IP, WAF | TLS to the ALB, private API endpoint |
 | Secrets and IAM | Secrets Manager, External Secrets scoped to `chatbot/*`, Pod Identity | automatic rotation |
 | Data | not public, encrypted at rest, TLS | IAM database auth, non-owner app user, longer backups |
-| Detect | GuardDuty, EKS audit logs, flow logs, DAST (ZAP) | Security Hub, CloudTrail alerting |
+| Detect | EKS audit-log alarms (GuardDuty needs a Paid plan), EKS audit logs, flow logs, DAST (ZAP) | Security Hub, CloudTrail alerting |
 | Environments | per-environment namespaces, secrets and access; quotas on non-prod; production approval | separate accounts or clusters |
 | RBAC | developer role: read-only in prod, limited debugging in dev and staging | more personas via access entries |
 

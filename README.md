@@ -7,7 +7,7 @@ An AI chatbot (FastAPI) on a two-AZ AWS platform with GitOps, DevSecOps controls
 **Status:** scaffold. Update this line, the results table and the screenshots as you verify each stage.
 
 ## Stack
-Terraform, VPC, EKS, ECR, ALB, CloudFront, WAF, RDS PostgreSQL, ElastiCache (Valkey), Secrets Manager, External Secrets, ArgoCD, GitHub Actions, SonarQube Cloud, Trivy, gitleaks, cosign, Prometheus, Grafana, CloudWatch, GuardDuty, Slack, Gmail, k6.
+Terraform, VPC, EKS, ECR, ALB, CloudFront, WAF, RDS PostgreSQL, ElastiCache (Valkey), Secrets Manager, External Secrets, ArgoCD, GitHub Actions, SonarQube Cloud, Trivy, gitleaks, cosign, Prometheus, Grafana, CloudWatch audit-log alarms, Slack, Gmail, k6.
 
 ## How a change ships
 push to `main` → scans and tests → build, smoke test, scan, SBOM, sign → ECR → **dev** → **staging** → manual approval → **production**. Each step renders manifests to the `deploy` branch, which ArgoCD watches.

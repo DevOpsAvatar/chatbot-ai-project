@@ -12,7 +12,9 @@ variable "my_ip_cidr" {
   description = "Your public IP with /32. Only this IP can reach the Kubernetes API."
 }
 variable "db_multi_az" { default = true }
-variable "enable_guardduty" { default = true }
+# GuardDuty returns SubscriptionRequiredException on the AWS Free plan, so it is off by default.
+# Threat detection uses EKS audit-log alarms instead (see security_cost.tf).
+variable "enable_guardduty" { default = false }
 variable "alb_dns_name" {
   default     = ""
   description = "Set after the Ingress creates the ALB; this switches on CloudFront and WAF."

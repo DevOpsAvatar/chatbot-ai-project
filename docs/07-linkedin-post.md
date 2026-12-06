@@ -11,7 +11,7 @@ The build
 🔹 GitHub Actions: secret scanning, tests, SonarQube, Trivy, SBOM, image signing, then Amazon ECR
 🔹 Dev, staging and production, with one image promoted and a manual gate before production
 🔹 ArgoCD GitOps, Secrets Manager with External Secrets
-🔹 Prometheus, Grafana, GuardDuty, alerts to Slack and Gmail
+🔹 Prometheus, Grafana, EKS audit-log alarms, alerts to Slack and Gmail
 
 Why these choices, and what they cost me
 • Three environments as namespaces in one cluster: cheap, but they share failure risk

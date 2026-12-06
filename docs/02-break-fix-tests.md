@@ -46,20 +46,25 @@ kubectl apply -f gitops/argocd.yaml      # restore
 (`DIST` assumes this is your only distribution.)
 📸 `09-test2-az/01-before.png`, `02-node-terminated.png`, `03-k6-during.png`, `04-rds-failover-events.png`, `05-failover-page.png`, `06-recovered.png`
 
-## Test 3: Threat detection
-Uses the domain AWS publishes for testing GuardDuty. Nothing malicious runs.
+## Test 3: Threat detection (EKS audit-log alarms)
+GuardDuty is blocked on the AWS Free plan (`SubscriptionRequiredException`, seen in the rehearsal), so detection is built from the EKS audit log: CloudWatch metric filters and alarms that notify the SNS topic (email, and Slack through the same path). Three detections exist: `pod-exec`, `secret-read` (chatbot-prod, non-system users) and `privileged-pod` (hostNetwork). The trade-off is in the decisions doc: audit-log rules catch only what we wrote a rule for, while GuardDuty also adds threat intelligence and anomaly detection.
 
-**Break**
+**Break** (simulates an intruder who got `kubectl` access and went looking around)
 ```bash
-kubectl run dns-test --image=public.ecr.aws/docker/library/busybox:1.37 --restart=Never -- nslookup guarddutyc2activityb.com
-# Immediate evidence of the alert path (these findings are labelled SAMPLE):
-DET=$(aws guardduty list-detectors --query 'DetectorIds[0]' --output text)
-aws guardduty create-sample-findings --detector-id $DET --finding-types 'Backdoor:EC2/C&CActivity.B!DNS'
+POD=$(kubectl -n chatbot-prod get pod -l app=chatbot -o name | head -1)
+kubectl -n chatbot-prod exec $POD -- id           # shell in a prod pod: should alarm
+kubectl -n chatbot-prod get secrets               # human reading secrets: should alarm
 ```
-**Expect:** an email through EventBridge and SNS. The finding from real DNS activity can take 15 minutes or more.
-**Respond:** identify the node from the finding; `kubectl get pods -A -o wide`; `kubectl delete pod dns-test`; `kubectl cordon <node>` while investigating, then `uncordon`. In a real incident also isolate and replace the node and rotate secrets it could reach.
-**Harden:** the `default` namespace had no egress policy or Pod Security level, which let the test pod run. Add both and show the difference.
-📸 `10-test3-threat/01-test-command.png`, `02-finding.png`, `03-email.png`, `04-contained.png`
+If `exec` is refused (read-only root, no shell), the attempt is still logged and still alarms. That is fine.
+
+**Expect:** within 1 to 5 minutes the CloudWatch alarms `chatbot-ai-audit-pod-exec` and `chatbot-ai-audit-secret-read` go to ALARM and an email arrives. Audit logs have a delay of about a minute or two.
+```bash
+aws cloudwatch describe-alarms --alarm-name-prefix chatbot-ai-audit --query 'MetricAlarms[].[AlarmName,StateValue]' --output table
+aws logs tail /aws/eks/chatbot-ai/cluster --log-stream-name-prefix kube-apiserver-audit --since 10m --filter-pattern '"exec"' | head
+```
+**Respond:** find who did it from the audit entry (`user.username`, `sourceIPs`, `userAgent`); `kubectl get pods -A -o wide`; check what the identity can reach (`kubectl auth can-i --list --as=<user>`); in a real incident remove or rotate that identity's access, rotate secrets in `chatbot-prod`, and replace the node if it was compromised.
+**Harden:** the `default` namespace has no egress policy or Pod Security level. Add both and show the difference. Also state what this setup would miss (crypto-mining traffic, known-bad IPs) and say that GuardDuty on a Paid plan is the next step.
+📸 `10-test3-threat/01-test-command.png`, `02-alarm-in-alarm.png`, `03-email.png`, `04-audit-log-entry.png`, `05-contained.png`
 
 ## Test 4: Credential leak
 Use only a random fake value. Never a real key.
