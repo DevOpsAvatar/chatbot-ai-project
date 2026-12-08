@@ -20,8 +20,3 @@ spec:
       - name: chatbot
         env:
         - { name: APP_ENV, value: dev }
-        resources:
-          limits:
-            memory: "128Mi"
-          requests:
-            memory: "128Mi"
