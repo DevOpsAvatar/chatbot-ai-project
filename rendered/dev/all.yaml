@@ -138,7 +138,7 @@ spec:
         envFrom:
         - secretRef:
             name: chatbot-env
-        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:093d0f8caf3fa13a7d717e0ccf7ce782af6b3b87
+        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:3feff02f1e173a49ef6e53c36349bf84c37c8ba6
         lifecycle:
           preStop:
             sleep:
@@ -159,10 +159,10 @@ spec:
           periodSeconds: 5
         resources:
           limits:
-            memory: 10Mi
+            memory: 128Mi
           requests:
             cpu: 100m
-            memory: 10Mi
+            memory: 128Mi
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
