@@ -80,6 +80,15 @@ spec:
     type: RollingUpdate
   template:
     metadata:
+      annotations:
+        cloudwatch.aws.amazon.com/auto-annotate-dotnet: "false"
+        cloudwatch.aws.amazon.com/auto-annotate-java: "false"
+        cloudwatch.aws.amazon.com/auto-annotate-nodejs: "false"
+        cloudwatch.aws.amazon.com/auto-annotate-python: "false"
+        instrumentation.opentelemetry.io/inject-dotnet: "false"
+        instrumentation.opentelemetry.io/inject-java: "false"
+        instrumentation.opentelemetry.io/inject-nodejs: "false"
+        instrumentation.opentelemetry.io/inject-python: "false"
       labels:
         app: chatbot
     spec:
@@ -95,7 +104,7 @@ spec:
         envFrom:
         - secretRef:
             name: chatbot-env
-        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:7f2f6eb69b5b47d03c34692af0a6dfbd84c4d1dc
+        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:a891acb554280ed038d3a0b20f3df3ebf2c40cce
         lifecycle:
           preStop:
             sleep:
