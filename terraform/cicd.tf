@@ -27,6 +27,10 @@ resource "aws_iam_openid_connect_provider" "github" {
   client_id_list = ["sts.amazonaws.com"]
 }
 
+locals {
+  github_sub_prefix = var.github_oidc_prefix != "" ? var.github_oidc_prefix : "repo:${var.github_repo}"
+}
+
 resource "aws_iam_role" "ci" {
   name = "${var.name}-github-ci"
   assume_role_policy = jsonencode({
@@ -37,7 +41,7 @@ resource "aws_iam_role" "ci" {
       Principal = { Federated = aws_iam_openid_connect_provider.github.arn }
       Condition = { StringEquals = {
         "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-        "token.actions.githubusercontent.com:sub" = "repo:${var.github_repo}:ref:refs/heads/main"
+        "token.actions.githubusercontent.com:sub" = "${local.github_sub_prefix}:ref:refs/heads/main"
       } }
     }]
   })

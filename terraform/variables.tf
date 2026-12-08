@@ -20,3 +20,11 @@ variable "alb_dns_name" {
   description = "Set after the Ingress creates the ALB; this switches on CloudFront and WAF."
 }
 variable "monthly_budget_usd" { default = "25" }
+
+# GitHub now defaults to immutable OIDC subjects that include numeric IDs, e.g.
+# "repo:Owner@123/repo@456". Find yours: gh api repos/OWNER/REPO/actions/oidc/customization/sub
+# Leave empty to trust the plain "repo:owner/name" form.
+variable "github_oidc_prefix" {
+  type    = string
+  default = ""
+}
