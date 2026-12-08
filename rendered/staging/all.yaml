@@ -132,7 +132,7 @@ spec:
         envFrom:
         - secretRef:
             name: chatbot-env
-        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:a1c3208c3445ef983965eb3b6baf809177e259e8
+        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:dbbfb6d9ca479632c292a1dc19e5c44ef639ca4a
         lifecycle:
           preStop:
             sleep:
