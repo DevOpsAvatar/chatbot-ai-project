@@ -10,11 +10,15 @@ metadata:
     # Only CloudFront may reach the ALB. This is the us-east-1 ID; verify it (guide, stage 5).
     alb.ingress.kubernetes.io/security-group-prefix-lists: pl-3b927c52
     alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=30
+
+    # FIXED: Changed to YAML block string
+    alb.ingress.kubernetes.io/conditions.default: |
+      [{"field":"http-header","httpHeaderConfig":{"httpHeaderName":"X-Custom-Header","values":["chatbot-secret-2026"]}}]
 spec:
   ingressClassName: alb
   rules:
-    - http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend: { service: { name: chatbot, port: { number: 80 } } }
+  - http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend: { service: { name: chatbot, port: { number: 80 } } }
