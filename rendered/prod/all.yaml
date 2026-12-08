@@ -104,7 +104,7 @@ spec:
         envFrom:
         - secretRef:
             name: chatbot-env
-        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:a891acb554280ed038d3a0b20f3df3ebf2c40cce
+        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:5f99dd61740274bd8b6794dbcbe0c5db261050b2
         lifecycle:
           preStop:
             sleep:
@@ -258,6 +258,8 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   annotations:
+    alb.ingress.kubernetes.io/conditions.default: |
+      [{"field":"http-header","httpHeaderConfig":{"httpHeaderName":"X-Custom-Header","values":["chatbot-secret-2026"]}}]
     alb.ingress.kubernetes.io/healthcheck-path: /health
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}]'
     alb.ingress.kubernetes.io/scheme: internet-facing
