@@ -1,0 +1,348 @@
+apiVersion: v1
+automountServiceAccountToken: false
+kind: ServiceAccount
+metadata:
+  name: chatbot
+  namespace: chatbot-prod
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: chatbot-viewer
+  namespace: chatbot-prod
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  - pods/log
+  - services
+  - events
+  - configmaps
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  - replicasets
+  verbs:
+  - get
+  - list
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: chatbot-viewer
+  namespace: chatbot-prod
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: chatbot-viewer
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: Group
+  name: chatbot-developers
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: chatbot
+  name: chatbot
+  namespace: chatbot-prod
+spec:
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+  selector:
+    app: chatbot
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chatbot
+  namespace: chatbot-prod
+spec:
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: chatbot
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: chatbot
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - env:
+        - name: APP_ENV
+          value: prod
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        envFrom:
+        - secretRef:
+            name: chatbot-env
+        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:7f2f6eb69b5b47d03c34692af0a6dfbd84c4d1dc
+        lifecycle:
+          preStop:
+            sleep:
+              seconds: 10
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 10
+        name: chatbot
+        ports:
+        - containerPort: 8000
+          name: http
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          periodSeconds: 5
+        resources:
+          limits:
+            memory: 256Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /tmp
+          name: tmp
+      securityContext:
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: chatbot
+      topologySpreadConstraints:
+      - labelSelector:
+          matchLabels:
+            app: chatbot
+        maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: ScheduleAnyway
+      volumes:
+      - emptyDir: {}
+        name: tmp
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: chatbot
+  namespace: chatbot-prod
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: chatbot
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: chatbot
+  namespace: chatbot-prod
+spec:
+  maxReplicas: 8
+  metrics:
+  - resource:
+      name: cpu
+      target:
+        averageUtilization: 70
+        type: Utilization
+    type: Resource
+  minReplicas: 2
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: chatbot
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: chatbot-env
+  namespace: chatbot-prod
+spec:
+  dataFrom:
+  - extract:
+      key: chatbot/prod/app
+  - extract:
+      key: chatbot/prod/openai
+  refreshInterval: 1m
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: aws-secrets
+  target:
+    name: chatbot-env
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: chatbot
+  namespace: chatbot-prod
+spec:
+  groups:
+  - name: chatbot
+    rules:
+    - alert: ChatbotUnavailable
+      annotations:
+        summary: No chatbot replica is available
+      expr: kube_deployment_status_replicas_available{namespace="chatbot-prod",deployment="chatbot"}
+        == 0
+      for: 1m
+      labels:
+        severity: critical
+    - alert: ChatbotCrashLooping
+      annotations:
+        summary: Pod {{ $labels.pod }} keeps restarting
+      expr: increase(kube_pod_container_status_restarts_total{namespace="chatbot-prod"}[5m])
+        > 2
+      for: 1m
+      labels:
+        severity: critical
+    - alert: ChatbotHighErrorRate
+      annotations:
+        summary: More than 5 percent of requests are failing
+      expr: |
+        sum(rate(chatbot_requests_total{status=~"5.."}[5m]))
+          / clamp_min(sum(rate(chatbot_requests_total[5m])), 0.001) > 0.05
+      for: 2m
+      labels:
+        severity: warning
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: chatbot
+  namespace: chatbot-prod
+spec:
+  endpoints:
+  - interval: 15s
+    path: /metrics
+    port: http
+  selector:
+    matchLabels:
+      app: chatbot
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}]'
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/security-group-prefix-lists: pl-3b927c52
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=30
+    alb.ingress.kubernetes.io/target-type: ip
+  name: chatbot
+  namespace: chatbot-prod
+spec:
+  ingressClassName: alb
+  rules:
+  - http:
+      paths:
+      - backend:
+          service:
+            name: chatbot
+            port:
+              number: 80
+        path: /
+        pathType: Prefix
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: chatbot-egress
+  namespace: chatbot-prod
+spec:
+  egress:
+  - ports:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP
+    to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+  - ports:
+    - port: 443
+    to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 169.254.169.254/32
+        - 10.0.0.0/16
+  podSelector:
+    matchLabels:
+      app: chatbot
+  policyTypes:
+  - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: chatbot-prod
+  namespace: chatbot-prod
+spec:
+  egress:
+  - ports:
+    - port: 5432
+    - port: 6379
+    to:
+    - ipBlock:
+        cidr: 10.0.48.0/24
+    - ipBlock:
+        cidr: 10.0.49.0/24
+  ingress:
+  - from:
+    - ipBlock:
+        cidr: 10.0.0.0/24
+    - ipBlock:
+        cidr: 10.0.1.0/24
+    ports:
+    - port: 8000
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: monitoring
+    ports:
+    - port: 8000
+  podSelector:
+    matchLabels:
+      app: chatbot
+  policyTypes:
+  - Ingress
+  - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: chatbot-prod
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+  - Egress
