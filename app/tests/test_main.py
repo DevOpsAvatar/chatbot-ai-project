@@ -6,7 +6,7 @@ client = TestClient(app)
 
 
 def test_health():
-    assert client.get("/health").status_code == 200
+    assert client.get("/health").status_code == 500  # Intentional failure for Test 1
 
 
 def test_mock_chat(monkeypatch):
