@@ -22,6 +22,6 @@ spec:
         - { name: APP_ENV, value: dev }
         resources:
           limits:
-            memory: "10Mi"
+            memory: "128Mi"
           requests:
-            memory: "10Mi"
+            memory: "128Mi"
