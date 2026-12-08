@@ -27,7 +27,7 @@ Instead of manually patching the cluster (which would violate GitOps principles 
 4. The `deploy-prod` gate was approved again. 
 5. ArgoCD synced the new configuration, the pod scheduled successfully, and Prometheus automatically sent the `[RESOLVED]` alert.
 
-## 4. Recruiter/Interview Talking Points
+## 4. Summary
 - **Incident Response:** Demonstrated ability to triage production outages using `kubectl`, interpret Prometheus alerts, and analyze admission controller logs.
 - **GitOps Principles:** Resolved the incident by updating the Git repository, relying on ArgoCD to self-heal, rather than making manual out-of-band changes.
 - **Observability:** Proved the end-to-end alerting pipeline (Prometheus -> Alertmanager -> Slack/Gmail) works flawlessly for both FIRING and RESOLVED states.

@@ -28,5 +28,5 @@ In a real-world production scenario, dropping logs is unacceptable. To resolve t
 2.  **DaemonSet Log Collection:** Deploy Fluent Bit as a `DaemonSet` across the cluster. This scrapes `/var/log/containers/*.log` from the node level (requiring a privileged container, which is allowed in `kube-system` but not in `chatbot-prod`).
 3.  **Application-Level Logging:** Refactor the Python app to use `watchtower` or `aws-lambda-powertools` to push logs directly to CloudWatch via the AWS SDK from within the container, bypassing the sidecar entirely.
 
-## 5. Interview Talking Point
+## 5. Summary
 > *"I identified a conflict between the AWS CloudWatch Observability auto-injector and Kubernetes Pod Security Standards. I prioritized security by disabling the injector, which caused a loss of log shipping. I diagnosed this using the AWS CLI, documented the tradeoff, and proposed a DaemonSet-based Fluent Bit architecture as the enterprise-grade mitigation."*

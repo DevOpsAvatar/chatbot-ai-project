@@ -110,6 +110,11 @@ resource "aws_cloudfront_distribution" "this" {
       origin_protocol_policy = "http-only" # no domain, so no ACM certificate on the ALB
       origin_ssl_protocols   = ["TLSv1.2"]
     }
+
+    custom_header {
+      name  = "X-Custom-Header"
+      value = "chatbot-secret-2026"
+    }
   }
 
   origin {
