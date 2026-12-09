@@ -15,5 +15,5 @@ jobs:
           mkdir wrk && chmod 777 wrk
           docker run --rm -v "$PWD/wrk:/zap/wrk" ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py -t "$TARGET" -r zap.html -I
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: zap-report, path: wrk/zap.html }

@@ -81,7 +81,7 @@ jobs:
         run: >
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY"
           image --format cyclonedx "$IMAGE:$TAG" > sbom.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: sbom, path: sbom.json }
       - name: Push (skip if this commit was already pushed)
         run: |
