@@ -4,6 +4,8 @@
 **Environment:** Production (`chatbot-prod`)
 **Focus:** CloudWatch Logging & Pod Security Standards (PSS)
 
+> **Correction (9 December 2026).** The explanation below was written during the build and has not been verified. As far as I know, the injection annotations that were disabled belong to the add-on's application auto-instrumentation (tracing), not to log collection, which the add-on does with its own agent and Fluent Bit pods in the `amazon-cloudwatch` namespace. So disabling the annotations is unlikely to be why the log groups were empty. `storedBytes` is also a lagging figure and can read 0 shortly after logs start flowing. What the screenshots show is that the application writes logs and `kubectl logs` reads them (`03-pod-logs-kubectl.png`). Whether the application logs reached CloudWatch was **not verified**; the cause is unknown. The security-versus-observability trade-off in section 3 should be read as a hypothesis.
+
 ## Executive Summary
 During Stage 7 (Observability), I verified the application's logging and monitoring capabilities. While Prometheus and Grafana were successfully scraping metrics, I discovered that CloudWatch log groups were created but empty (`storedBytes: 0`). This report documents the root cause, the tradeoff made to maintain a strict security posture, and the enterprise mitigation strategy.
 

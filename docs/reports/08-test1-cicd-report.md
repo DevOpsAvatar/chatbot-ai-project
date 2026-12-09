@@ -8,7 +8,7 @@
 3. Observed the GitHub Actions pipeline run.
 
 **Results:**
-- The `test` job in GitHub Actions failed immediately with `AssertionError: assert 500 == 200`.
+- The `test` job in GitHub Actions failed immediately with `AssertionError: assert 200 == 500` (the app returned 200; the deliberately wrong test expected 500).
 - The pipeline halted, and the `build-and-release`, `deploy-dev`, `deploy-staging`, and `deploy-prod` jobs were skipped.
 - A Slack notification was sent to `#alerts` indicating pipeline failure.
 - The production application (via CloudFront) remained online and fully functional, as the bad image was never built or deployed.

@@ -169,6 +169,8 @@ Reject, do not leave waiting, any older production approvals: approving an old r
 
 📸 `05-pipeline-gitops/01-pipeline-green.png`, `02-ecr-image.png`, `03-argocd-synced.png`, `04-pods.png`, `05-rbac-forbidden.png`, `06-dev-staging-and-prod.png`, `07-prod-approval.png`
 
+Notes on the captures: `03-argocd-synced.png` was taken during the production incident, so `chatbot-dev` shows **Degraded**; `06-dev-staging-and-prod.png` is the healthy end state (three apps Synced and Healthy, two prod pods Running). `05-rbac-forbidden.png` shows the `kubectl auth can-i` answers (dev yes, prod no); its last block is a command error, not a Forbidden message. `07-prod-approval.png` shows the pipeline run page, not the approval dialog.
+
 ## Stage 6: CDN, WAF and failover page
 ```bash
 ALB=$(kubectl -n chatbot-prod get ingress chatbot -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
@@ -207,7 +209,7 @@ kubectl -n chatbot-prod get hpa -w
 ```
 One IP above the WAF rate limit (2000 requests per 5 minutes) gets blocked. For the load test, raise `limit` in `terraform/edge.tf` to 20000 and apply, then restore it. A mock app is light, so the HPA may not scale; report what you see.
 
-📸 `07-observability/01-grafana.png`, `02-prometheus-targets.png`, `03-cloudwatch-logs.png`, `06-slack-pipeline-alerts.png`, `07-gmail-alert-firing.png`, `08-gmail-alert-resolved.png`. Not captured: the k6 results and the HPA scaling (`04-k6-results.png`, `05-hpa.png`).
+📸 `07-observability/01-grafana.png`, `02-prometheus-targets.png`, `03-pod-logs-kubectl.png` (application logs read with `kubectl logs`, not the CloudWatch console), `06-slack-pipeline-alerts.png`, `07-gmail-alert-firing.png`, `08-gmail-alert-resolved.png`. Not captured: the k6 results and the HPA scaling (`04-k6-results.png`, `05-hpa.png`).
 
 Next: [break/fix tests](02-break-fix-tests.md).
 

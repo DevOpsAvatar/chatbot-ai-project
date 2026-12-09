@@ -56,7 +56,7 @@ Times come from commit timestamps and screenshots where available; blank means i
 | Test | Detected by | Time | Outcome | Report |
 |---|---|---|---|---|
 | 1 Pipeline failure | `test` job (pytest assertion) | break commit 22:27, fix commit 22:35 | Deployment blocked, live site stayed up | [report](docs/reports/08-test1-cicd-report.md) |
-| 2 AZ failure (simulated) | Node loss and RDS failover events | not timed | Pods rescheduled to the other AZ, DB failed over, replacement node joined | [report](docs/reports/09-test2-az-report.md) |
+| 2 AZ failure (simulated) | Node `NotReady`, RDS failover event | not timed | Node replaced, pods Running again, DB failover started. The k6 run failed (100% errors, target unreachable), so availability during the loss is **not proven** | [report](docs/reports/09-test2-az-report.md) |
 | 3 Threat detection | AWS WAF on CloudFront | at request time | XSS probe blocked with 403 at the edge. **Audit-log alarms built but not run** | [report](docs/reports/10-test3-threat-report.md) |
 | 4 Credential leak (fake) | Pre-commit hook, then `secrets-scan` in CI | 12 s in CI | AWS example keys were missed; a random key was blocked at both points and all deploy jobs were skipped. Part B (production) not run | [report](docs/reports/11-test4-leak-report.md) |
 | 5 OOMKilled release | `kubectl get pods` | 23:42 to 23:56 | Old pod kept serving, fix by Git revert. Pipeline stayed green: a real gap | [report](docs/reports/12-test5-k8s-report.md) |
@@ -68,7 +68,7 @@ Add images as you capture them, for example:
 `![ArgoCD synced](docs/screenshots/05-pipeline-gitops/03-argocd-synced.png)`
 
 ## Limitations
-No custom domain (so Route 53 and Cloudflare are design notes), HTTP between CloudFront and the ALB, no user authentication, single region, lab settings that allow quick deletion. GuardDuty needs a paid plan, so threat detection uses WAF and EKS audit-log alarms (the alarms were not exercised). Application logs to CloudWatch are not shipped because the auto-injector conflicts with the `restricted` Pod Security level.
+No custom domain (so Route 53 and Cloudflare are design notes), HTTP between CloudFront and the ALB, no user authentication, single region, lab settings that allow quick deletion. GuardDuty needs a paid plan, so threat detection uses WAF and EKS audit-log alarms (the alarms were not exercised). The CloudWatch log groups showed no stored data and the cause was not verified (see the observability report).
 
 ## Credit
 Based on the DevOps Shack brief "End-to-End DevOps Automation for a Scalable and Secure AI Chatbot", extended and updated.

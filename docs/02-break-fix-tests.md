@@ -44,7 +44,7 @@ aws cloudfront create-invalidation --distribution-id $DIST --paths '/*'
 kubectl apply -f gitops/argocd.yaml      # restore
 ```
 (`DIST` assumes this is your only distribution.)
-📸 `09-test2-az/01-before.png`, `02-node-terminated.png`, `03-k6-during.png`, `04-rds-failover-events.png`, `05-failover-page.png`, `06-recovered.png`
+📸 `09-test2-az/01-before.png`, `02-node-terminated.png`, `03-k6-during.png`, `04-rds-failover-events.png`, `05-app-reachable-after-failover.png`, `06-recovered.png`
 
 ## Test 3: Threat detection and blocking
 **Status: Part A done (WAF). Part B built but not run.** Full write-up: [`reports/10-test3-threat-report.md`](reports/10-test3-threat-report.md).
