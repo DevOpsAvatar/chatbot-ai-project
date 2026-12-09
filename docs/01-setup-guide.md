@@ -24,7 +24,7 @@ Finish stages 0-2 before creating anything on AWS. The billed window is then abo
 6. Gmail: turn on 2-Step Verification and create an App Password for Alertmanager.
 7. SonarQube Cloud: sign in with GitHub, create the organization and project (free for public repos), turn off Automatic Analysis, create a token.
 
-📸 `00-prep/01-mfa.png`, `02-credit-balance.png`, `03-tool-versions.png`
+📸 not captured: `00-prep/01-mfa.png`, `02-credit-balance.png`, `03-tool-versions.png`. The credit balance is shown in `13-cost/03-credits.png`.
 
 ## Stage 1: Run the app locally
 **Why:** prove the app works before adding cloud variables.
@@ -68,7 +68,7 @@ gh secret set SLACK_WEBHOOK_URL
 
 Branch protection: for a solo lab, block force pushes and deletion on `main`. In a team also require a pull request, a code owner review and passing checks.
 
-📸 `02-github/01-repo.png`, `02-first-run.png`, `03-sonarqube.png`, `04-security-settings.png`, `05-environments.png`
+📸 `02-github/01-repo.png`, `02-first-run.png`, `03-sonarqube.png`, `04-security-settings.png`, `05-environments.png`, `06-dependabot-prs.png`
 
 ## Stage 3: Infrastructure with Terraform (billing starts)
 
@@ -85,7 +85,7 @@ terraform -chdir=terraform init -backend-config=backend.hcl -migrate-state   # h
 ```
 You will see a warning that `dynamodb_table` is deprecated. It still works; see the decisions page.
 
-📸 `03-terraform/00-state-bootstrap.png` (blur the account ID in the bucket name)
+📸 not captured: `03-terraform/00-state-bootstrap.png`. See `00-plan.png` and `0.5-rehearsal-apply.png` for the first plan and the rehearsal apply.
 
 ### Steps
 ```bash
@@ -115,7 +115,7 @@ aws secretsmanager put-secret-value --secret-id chatbot/prod/openai --secret-str
 ```
 `chatbot/dev/openai` and `chatbot/staging/openai` stay empty (mock mode).
 
-📸 `03-terraform/01-apply-complete.png`, `02-vpc-resource-map.png`, `03-nacls.png`, `04-eks-active.png`, `05-rds-multi-az.png`, `06-valkey.png`, `07-secrets-names.png` (names only), `08-ecr.png`
+📸 `03-terraform/01-apply-complete.png`, `02-vpc-resource-map.png`, `03-nacls.png`, `04-eks-active.png`, `05-nodes.png`, `06-rds-multi-az.png`, `07-secrets-names.png` (names only), `08-ecr.png`, `09-valkey.png`, `10-sns-confirmed.jpeg`
 
 ## Stage 4: Platform tools
 ```bash
@@ -167,7 +167,7 @@ aws eks update-kubeconfig --name chatbot-ai                            # back to
 
 Reject, do not leave waiting, any older production approvals: approving an old run deploys that old version.
 
-📸 `05-pipeline-gitops/01-pipeline-green.png`, `02-ecr-image.png`, `03-argocd-synced.png`, `04-pods.png`, `05-rbac-forbidden.png`, `06-dev-and-staging.png`, `07-prod-approval.png`
+📸 `05-pipeline-gitops/01-pipeline-green.png`, `02-ecr-image.png`, `03-argocd-synced.png`, `04-pods.png`, `05-rbac-forbidden.png`, `06-dev-staging-and-prod.png`, `07-prod-approval.png`
 
 ## Stage 6: CDN, WAF and failover page
 ```bash
@@ -186,7 +186,7 @@ aws cloudfront create-invalidation --distribution-id <ID> --paths '/*'
 ```
 The small `node ...` label under each reply is handy evidence in the zone test. It contains part of a private IP, so blur it in public screenshots.
 
-📸 `06-edge/01-chat-via-cloudfront.png`, `02-alb-blocked.png`, `03-waf-403.png`, `04-zap-report.png`, `05-target-group-healthy.png`
+📸 `06-edge/01-chat-via-cloudfront.png`, `02-alb-blocked.png`, `03-waf-403.png`, `04-target-group-healthy.png`. Not captured: `05-zap-report.png` (the ZAP scan was not run).
 
 ## Stage 7: Observability and autoscaling
 ```bash
@@ -207,7 +207,7 @@ kubectl -n chatbot-prod get hpa -w
 ```
 One IP above the WAF rate limit (2000 requests per 5 minutes) gets blocked. For the load test, raise `limit` in `terraform/edge.tf` to 20000 and apply, then restore it. A mock app is light, so the HPA may not scale; report what you see.
 
-📸 `07-observability/01-grafana.png`, `02-prometheus-targets.png`, `03-cloudwatch-logs.png`, `04-k6-results.png`, `05-hpa.png`
+📸 `07-observability/01-grafana.png`, `02-prometheus-targets.png`, `03-cloudwatch-logs.png`, `06-slack-pipeline-alerts.png`, `07-gmail-alert-firing.png`, `08-gmail-alert-resolved.png`. Not captured: the k6 results and the HPA scaling (`04-k6-results.png`, `05-hpa.png`).
 
 Next: [break/fix tests](02-break-fix-tests.md).
 

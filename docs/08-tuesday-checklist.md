@@ -1,5 +1,7 @@
 # Real build checklist (Tuesday 8 Dec 2026)
 
+> **Done.** The real build, the tests and the teardown were completed on 8 to 9 December 2026. Kept as the plan that was followed; the results are in the README and `docs/reports/`.
+
 ## Night before (Monday)
 - [ ] Phone charged, hotspot plan has data, laptop on charger. Choose one spot and do not move.
 - [ ] Apply the DNS fix once on the hotspot connection: `nmcli connection modify "Redmi A3x" ipv4.dns "1.1.1.1 8.8.8.8" ipv4.ignore-auto-dns yes` then reconnect once.

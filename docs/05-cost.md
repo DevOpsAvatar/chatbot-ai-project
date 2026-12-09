@@ -30,7 +30,7 @@ Billing > Budgets, Cost Explorer (filter tag `Project`, after activating it as a
 
 To go further cheaper (and less available): one NAT, `db_multi_az=false`, one cache node.
 
-📸 `13-cost/01-budget.png`, `02-cost-explorer.png`, `03-credits.png`
+📸 `13-cost/00-rehearsal-cost.png`, `01-budget.png`, `02-cost-explorer.png`, `03-credits.png`
 
 ## Observed (8 to 9 December 2026)
 - AWS Budgets showed **$3.46 of $25** spent (before credits) shortly after teardown. Billing data lags by up to a day, so treat this as provisional and confirm it the next day.
