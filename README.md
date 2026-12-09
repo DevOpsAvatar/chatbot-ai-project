@@ -4,7 +4,7 @@ An AI chatbot (FastAPI) on a two-AZ AWS platform with GitOps, DevSecOps controls
 
 ![Architecture](docs/architecture/architecture.gif)
 
-**Status:** built and deployed on AWS on 8 December 2026, then torn down the same day. Tests 1, 2 and 5 were run with evidence; test 3 covers the WAF edge block only; test 4 found a scanner gap that is being re-tested. See the results table and each report for exactly what was and was not proven.
+**Status:** built and deployed on AWS on 8 December 2026, then torn down the same day. Tests 1, 2 and 5 were run with evidence; test 3 covers the WAF edge block only; test 4 found that the scanner ignores AWS example keys and then blocked a random key at the hook and in CI. See the results table and each report for exactly what was and was not proven.
 
 ## Stack
 Terraform, VPC, EKS, ECR, ALB, CloudFront, WAF, RDS PostgreSQL, ElastiCache (Valkey), Secrets Manager, External Secrets, ArgoCD, GitHub Actions, SonarQube Cloud, Trivy, gitleaks, cosign, Prometheus, Grafana, CloudWatch audit-log alarms, Slack, Gmail, k6.
@@ -58,7 +58,7 @@ Times come from commit timestamps and screenshots where available; blank means i
 | 1 Pipeline failure | `test` job (pytest assertion) | break commit 22:27, fix commit 22:35 | Deployment blocked, live site stayed up | [report](docs/reports/08-test1-cicd-report.md) |
 | 2 AZ failure (simulated) | Node loss and RDS failover events | not timed | Pods rescheduled to the other AZ, DB failed over, replacement node joined | [report](docs/reports/09-test2-az-report.md) |
 | 3 Threat detection | AWS WAF on CloudFront | at request time | XSS probe blocked with 403 at the edge. **Audit-log alarms built but not run** | [report](docs/reports/10-test3-threat-report.md) |
-| 4 Credential leak (fake) | Gitleaks did **not** detect it | n/a | Used AWS example keys, which Gitleaks ignores. Re-test with a random key pending | [report](docs/reports/11-test4-leak-report.md) |
+| 4 Credential leak (fake) | Pre-commit hook, then `secrets-scan` in CI | 12 s in CI | AWS example keys were missed; a random key was blocked at both points and all deploy jobs were skipped. Part B (production) not run | [report](docs/reports/11-test4-leak-report.md) |
 | 5 OOMKilled release | `kubectl get pods` | 23:42 to 23:56 | Old pod kept serving, fix by Git revert. Pipeline stayed green: a real gap | [report](docs/reports/12-test5-k8s-report.md) |
 
 Other incident reports: [prod GitOps deployment](docs/reports/05-pipeline-incident.md) and [logging trade-off](docs/reports/06-observability-tradeoffs.md).
