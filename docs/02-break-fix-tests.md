@@ -46,25 +46,29 @@ kubectl apply -f gitops/argocd.yaml      # restore
 (`DIST` assumes this is your only distribution.)
 📸 `09-test2-az/01-before.png`, `02-node-terminated.png`, `03-k6-during.png`, `04-rds-failover-events.png`, `05-failover-page.png`, `06-recovered.png`
 
-## Test 3: Threat detection (EKS audit-log alarms)
-GuardDuty is blocked on the AWS Free plan (`SubscriptionRequiredException`, seen in the rehearsal), so detection is built from the EKS audit log: CloudWatch metric filters and alarms that notify the SNS topic (email, and Slack through the same path). Three detections exist: `pod-exec`, `secret-read` (chatbot-prod, non-system users) and `privileged-pod` (hostNetwork). The trade-off is in the decisions doc: audit-log rules catch only what we wrote a rule for, while GuardDuty also adds threat intelligence and anomaly detection.
+## Test 3: Threat detection and blocking
+**Status: Part A done (WAF). Part B built but not run.** Full write-up: [`reports/10-test3-threat-report.md`](reports/10-test3-threat-report.md).
 
-**Break** (simulates an intruder who got `kubectl` access and went looking around)
+### Part A: block a malicious request at the edge (done)
+```bash
+curl -i "https://<distribution>.cloudfront.net/?q=<script>alert(1)</script>"
+```
+**Expect:** `HTTP/2 403` from CloudFront and a "Request blocked" page in a browser. The ALB and pods never see the request.
+📸 `10-test3-threat/01-test-command.png`, `02-waf-blocked-browser.png`
+
+### Part B: detect activity inside the cluster (built, not run)
+GuardDuty is blocked on the AWS Free plan (`SubscriptionRequiredException`, seen in the rehearsal), so detection is built from the EKS audit log: CloudWatch metric filters and alarms that notify the SNS topic. Three detections exist: `pod-exec`, `secret-read` (chatbot-prod, non-system users) and `privileged-pod` (hostNetwork). Audit-log rules catch only what we wrote a rule for, while GuardDuty also adds threat intelligence and anomaly detection.
+
 ```bash
 POD=$(kubectl -n chatbot-prod get pod -l app=chatbot -o name | head -1)
-kubectl -n chatbot-prod exec $POD -- id           # shell in a prod pod: should alarm
-kubectl -n chatbot-prod get secrets               # human reading secrets: should alarm
-```
-If `exec` is refused (read-only root, no shell), the attempt is still logged and still alarms. That is fine.
-
-**Expect:** within 1 to 5 minutes the CloudWatch alarms `chatbot-ai-audit-pod-exec` and `chatbot-ai-audit-secret-read` go to ALARM and an email arrives. Audit logs have a delay of about a minute or two.
-```bash
+kubectl -n chatbot-prod exec $POD -- id
+kubectl -n chatbot-prod get secrets
 aws cloudwatch describe-alarms --alarm-name-prefix chatbot-ai-audit --query 'MetricAlarms[].[AlarmName,StateValue]' --output table
-aws logs tail /aws/eks/chatbot-ai/cluster --log-stream-name-prefix kube-apiserver-audit --since 10m --filter-pattern '"exec"' | head
 ```
-**Respond:** find who did it from the audit entry (`user.username`, `sourceIPs`, `userAgent`); `kubectl get pods -A -o wide`; check what the identity can reach (`kubectl auth can-i --list --as=<user>`); in a real incident remove or rotate that identity's access, rotate secrets in `chatbot-prod`, and replace the node if it was compromised.
-**Harden:** the `default` namespace has no egress policy or Pod Security level. Add both and show the difference. Also state what this setup would miss (crypto-mining traffic, known-bad IPs) and say that GuardDuty on a Paid plan is the next step.
-📸 `10-test3-threat/01-test-command.png`, `02-alarm-in-alarm.png`, `03-email.png`, `04-audit-log-entry.png`, `05-contained.png`
+**Expect:** within 1 to 5 minutes the `chatbot-ai-audit-pod-exec` and `chatbot-ai-audit-secret-read` alarms go to ALARM and an email arrives.
+**Respond:** find who did it from the audit entry (`user.username`, `sourceIPs`, `userAgent`), check what that identity can reach, remove or rotate its access, rotate secrets in `chatbot-prod`, replace the node if compromised.
+**Harden:** the `default` namespace has no egress policy or Pod Security level. Add both.
+📸 not captured: `03-alarm-in-alarm.png`, `04-email.png`, `05-audit-log-entry.png`
 
 ## Test 4: Credential leak
 Use only a random fake value. Never a real key.
