@@ -40,6 +40,7 @@ Total AWS usage: about $[AMOUNT]. Everything torn down within hours, and I verif
 The starting brief was from DevOps Shack; I extended it with the networking, GitOps, security and failure drills. I used AI assistance to scaffold the code and docs.
 
 Code, screenshots and write-ups: https://github.com/DevOpsAvatar/chatbot-ai-project
+
 Documentation explaining all the architectural decisions I made: https://devopsavatar.github.io/chatbot-ai-docs
 
 #DevOps #AWS #Kubernetes #DevSecOps #Terraform #GitOps #CloudEngineering
