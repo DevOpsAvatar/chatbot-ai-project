@@ -4,7 +4,7 @@ An AI chatbot (FastAPI) on a two-AZ AWS platform with GitOps, DevSecOps controls
 
 ![Architecture](docs/architecture/architecture.gif)
 
-**Status:** scaffold. Update this line, the results table and the screenshots as you verify each stage.
+**Status:** built and deployed on AWS on 8 December 2026, then torn down the same day. Tests 1, 2 and 5 were run with evidence; test 3 covers the WAF edge block only; test 4 found a scanner gap that is being re-tested. See the results table and each report for exactly what was and was not proven.
 
 ## Stack
 Terraform, VPC, EKS, ECR, ALB, CloudFront, WAF, RDS PostgreSQL, ElastiCache (Valkey), Secrets Manager, External Secrets, ArgoCD, GitHub Actions, SonarQube Cloud, Trivy, gitleaks, cosign, Prometheus, Grafana, CloudWatch audit-log alarms, Slack, Gmail, k6.
@@ -26,7 +26,7 @@ push to `main` → scans and tests → build, smoke test, scan, SBOM, sign → E
 5. [Cost](docs/05-cost.md)
 6. [Teardown](docs/06-teardown.md)
 
-> This costs money while running (about $0.55/hour). Read the cost and teardown pages first.
+> This costs money while running (planning figure about $1 to $1.50 per hour; see [Cost](docs/05-cost.md)). Read the cost and teardown pages first.
 
 ## Run locally
 ```bash
@@ -51,20 +51,24 @@ docs/               guides, architecture, screenshots, reports
 ```
 
 ## Drill results
-| Test | Detected by | Time to detect | Time to recover |
-|---|---|---|---|
-| 1 Pipeline failure | | | |
-| 2 AZ failure (simulated) | | | |
-| 3 Threat detection | | | |
-| 4 Credential leak (fake) | | | |
-| 5 OOMKilled release | | | |
+Times come from commit timestamps and screenshots where available; blank means it was not measured.
+
+| Test | Detected by | Time | Outcome | Report |
+|---|---|---|---|---|
+| 1 Pipeline failure | `test` job (pytest assertion) | break commit 22:27, fix commit 22:35 | Deployment blocked, live site stayed up | [report](docs/reports/08-test1-cicd-report.md) |
+| 2 AZ failure (simulated) | Node loss and RDS failover events | not timed | Pods rescheduled to the other AZ, DB failed over, replacement node joined | [report](docs/reports/09-test2-az-report.md) |
+| 3 Threat detection | AWS WAF on CloudFront | at request time | XSS probe blocked with 403 at the edge. **Audit-log alarms built but not run** | [report](docs/reports/10-test3-threat-report.md) |
+| 4 Credential leak (fake) | Gitleaks did **not** detect it | n/a | Used AWS example keys, which Gitleaks ignores. Re-test with a random key pending | [report](docs/reports/11-test4-leak-report.md) |
+| 5 OOMKilled release | `kubectl get pods` | 23:42 to 23:56 | Old pod kept serving, fix by Git revert. Pipeline stayed green: a real gap | [report](docs/reports/12-test5-k8s-report.md) |
+
+Other incident reports: [prod GitOps deployment](docs/reports/05-pipeline-incident.md) and [logging trade-off](docs/reports/06-observability-tradeoffs.md).
 
 ## Evidence
 Add images as you capture them, for example:
 `![ArgoCD synced](docs/screenshots/05-pipeline-gitops/03-argocd-synced.png)`
 
 ## Limitations
-No custom domain (so Route 53 and Cloudflare are design notes), HTTP between CloudFront and the ALB, no user authentication, single region, lab settings that allow quick deletion.
+No custom domain (so Route 53 and Cloudflare are design notes), HTTP between CloudFront and the ALB, no user authentication, single region, lab settings that allow quick deletion. GuardDuty needs a paid plan, so threat detection uses WAF and EKS audit-log alarms (the alarms were not exercised). Application logs to CloudWatch are not shipped because the auto-injector conflicts with the `restricted` Pod Security level.
 
 ## Credit
 Based on the DevOps Shack brief "End-to-End DevOps Automation for a Scalable and Secure AI Chatbot", extended and updated.

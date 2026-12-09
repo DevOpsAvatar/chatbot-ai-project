@@ -37,3 +37,9 @@ All sections should be empty, apart from things you had before this project. Als
 Also revoke the Slack webhook, Gmail app password and SonarQube token if you no longer need them, and remove the repo variables.
 
 📸 `14-teardown/01-destroy-complete.png`, `02-verify-clean.png`, `03-bills-next-day.png`
+
+## Result of the real run (8 to 9 December 2026)
+- `terraform destroy`: **136 resources destroyed**. The script then deleted the four leftover CloudWatch log groups.
+- `verify-clean.sh`: every section empty (EKS, EC2, NAT, Elastic IPs, load balancers, EBS, RDS and snapshots, ElastiCache, ECR, secrets, CloudFront, WAF).
+- The GuardDuty line prints `SubscriptionRequiredException`. That is expected on the Free plan and means GuardDuty was never active, not that something was left behind.
+- Next-day billing check still to do (`14-teardown/03-bills-next-day.png`).

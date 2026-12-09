@@ -85,3 +85,13 @@ To move to native locking later: replace the `dynamodb_table` line in `backend.t
 | Choice | Why | Trade-off |
 |---|---|---|
 | EKS audit-log metric filters and CloudWatch alarms instead of GuardDuty | GuardDuty returned `SubscriptionRequiredException` on the Free plan. Upgrading to Paid is irreversible, so the project stays Free | only catches behaviour we wrote a rule for (exec into pods, secret reads, hostNetwork pods). No threat intelligence, no anomaly detection, no DNS or crypto-mining findings. GuardDuty on a Paid plan is the production answer |
+
+## Changes forced by the real build (8 December 2026)
+| Change | What happened | Trade-off or lesson |
+|---|---|---|
+| ALB accepts only CloudFront's custom header | Calling the ALB directly bypassed the WAF, so the Ingress was changed to require the header (`5f99dd6`) | The header is a shared secret; a stronger setup uses mutual TLS or private origin access |
+| CloudWatch auto-injection disabled on the namespaces | The EKS CloudWatch Observability add-on injected a sidecar that the `restricted` Pod Security level rejected (`7f2f6eb`, `a891acb`) | Security won, observability lost: application logs are not shipped to CloudWatch. Report: `reports/06-observability-tradeoffs.md`. Fix would be a Fluent Bit DaemonSet in an allowed namespace |
+| OIDC trust uses the repo's immutable subject | GitHub's subject includes numeric IDs (`repo:Owner@id/repo@id`), so the plain-name trust policy was refused (`d063081`) | More robust against rename or recreation of a repo; the prefix is a variable |
+| SNS topic policy statements need unique `Sid`s | The first apply failed on the policy (`fce637f`) | Small, but only found by running it |
+| `pip` removed from the runtime image | Trivy blocked the build on CVEs in pip's vendored packages (`a3cc744`) | Smaller image; no package installs at runtime |
+| Hotspot DNS dropped during apply | Name lookups to AWS failed mid-apply; re-running `terraform apply` finished the rest | Use a stable network; Terraform is safe to re-run |

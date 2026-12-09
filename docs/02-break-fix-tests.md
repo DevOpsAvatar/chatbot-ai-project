@@ -71,6 +71,8 @@ aws cloudwatch describe-alarms --alarm-name-prefix chatbot-ai-audit --query 'Met
 📸 not captured: `03-alarm-in-alarm.png`, `04-email.png`, `05-audit-log-entry.png`
 
 ## Test 4: Credential leak
+**Status: first attempt used the AWS example keys, which Gitleaks ignores, so the gate did not fire. Part A to be re-run with a random key; Part B not run.** Write-up: [`reports/11-test4-leak-report.md`](reports/11-test4-leak-report.md).
+
 Use only a random fake value. Never a real key.
 
 **Part A, blocked before production**

@@ -1,6 +1,6 @@
 # Observability: Logging Tradeoffs & Mitigation Strategy
 
-**Date:** December 6, 2026
+**Date:** December 8, 2026
 **Environment:** Production (`chatbot-prod`)
 **Focus:** CloudWatch Logging & Pod Security Standards (PSS)
 

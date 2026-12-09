@@ -224,3 +224,9 @@ Next: [break/fix tests](02-break-fix-tests.md).
 | `ImagePullBackOff` | did the pipeline push the tag shown in `rendered/<env>/all.yaml` on the `deploy` branch? |
 | `kubectl` times out | your public IP changed: update `my_ip_cidr` and apply |
 | Image scan fails | rebuild on a newer base or upgrade the package; do not just disable the gate |
+| `Not authorized to perform sts:AssumeRoleWithWebIdentity` in the pipeline | the repo sends an immutable OIDC subject. `gh api repos/OWNER/REPO/actions/oidc/customization/sub`, then set `github_oidc_prefix` in `terraform.tfvars` |
+| `Every policy statement must have a unique ID` | give each SNS policy statement a `Sid` (fixed in the repo) |
+| Pods rejected with a Pod Security error mentioning an OpenTelemetry sidecar | set the `instrumentation.opentelemetry.io/inject-*: "false"` annotations on the deployment (fixed in the overlays) |
+| `no such host` during apply | network DNS dropped; run `scripts/preflight.sh`, fix DNS, re-run `terraform apply` (it resumes) |
+| Pipeline ran but nothing deployed, ArgoCD apps `Unknown` | the `deploy` branch does not exist until a pipeline run passes the deploy jobs |
+| Scanner test did not fail | do not use AWS's documentation example keys; they are ignored by Gitleaks |
