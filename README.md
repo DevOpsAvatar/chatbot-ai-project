@@ -4,7 +4,7 @@ An AI chatbot (FastAPI) on a two-AZ AWS platform with GitOps, DevSecOps controls
 
 ![Architecture](docs/architecture/architecture.gif)
 
-**Status:** built and deployed on AWS on 8 December 2026, then torn down the same day. Tests 1, 2 and 5 were run with evidence; test 3 covers the WAF edge block only; test 4 found that the scanner ignores AWS example keys and then blocked a random key at the hook and in CI. See the results table and each report for exactly what was and was not proven.
+**Status:** version 1 was built on AWS on 8 December 2026 and torn down; its drills are written up honestly, including what they did not prove. **Version 2** (Ada with sign-in, per-user memory and a free live model; a health-gated, auto-rollback pipeline; Kyverno signature checks; staging data layer; autoscaling) is written and tested locally. Its AWS day, and the retried drills, are planned in [docs/09-v2-build-day.md](docs/09-v2-build-day.md) and have **not** been run yet.
 
 ## Stack
 Terraform, VPC, EKS, ECR, ALB, CloudFront, WAF, RDS PostgreSQL, ElastiCache (Valkey), Secrets Manager, External Secrets, ArgoCD, GitHub Actions, SonarQube Cloud, Trivy, gitleaks, cosign, Prometheus, Grafana, CloudWatch audit-log alarms, Slack, Gmail, k6.
@@ -15,7 +15,7 @@ push to `main` → scans and tests → build, smoke test, scan, SBOM, sign → E
 | Environment | Namespace | Access | Data |
 |---|---|---|---|
 | Dev | `chatbot-dev` | port-forward | none |
-| Staging | `chatbot-staging` | port-forward | none |
+| Staging | `chatbot-staging` | port-forward | small RDS and Valkey (version 2) |
 | Production | `chatbot-prod` | CloudFront and ALB | RDS and Valkey |
 
 ## Documentation
@@ -25,6 +25,7 @@ push to `main` → scans and tests → build, smoke test, scan, SBOM, sign → E
 4. [Security controls](docs/04-devsecops.md)
 5. [Cost](docs/05-cost.md)
 6. [Teardown](docs/06-teardown.md)
+7. [Version 2 build day and drills](docs/09-v2-build-day.md)
 
 > This costs money while running (planning figure about $1 to $1.50 per hour; see [Cost](docs/05-cost.md)). Read the cost and teardown pages first.
 
@@ -33,9 +34,11 @@ push to `main` → scans and tests → build, smoke test, scan, SBOM, sign → E
 docker compose up --build
 # http://localhost:8000
 ```
-Without `OPENAI_API_KEY` the bot runs in mock mode (replies echo your message). With a key it uses OpenAI Chat Completions; override the model with `OPENAI_MODEL`.
+Ada runs in clearly labelled demo mode with no model key. For live replies add a free key to a `.env` file next to `docker-compose.yml`: `GROQ_API_KEY=...` (and optionally `CEREBRAS_API_KEY=...`). Compose starts Postgres and Valkey, runs the migration, then the app. Check keys and model names first with `scripts/check-llm.sh`.
 
-The UI ("Ada") is a single responsive HTML file: light and dark mode, starter prompts, typing indicator, retry on errors and live status.
+**Ada** is a single responsive page: create an account, chat, and she remembers the conversation. Under each reply a small receipt shows which provider and model answered and how long it took. Accounts use scrypt-hashed passwords and a signed HttpOnly session cookie; each user's chat window and rate limits live under their own Valkey keys.
+
+Tests: `pytest` (34 tests, no services needed). With Postgres and Valkey running, `TEST_DB_HOST=localhost TEST_REDIS_HOST=localhost pytest` adds 8 integration tests, including proof that the app's database login cannot create, drop or alter anything.
 
 ## Layout
 ```
@@ -43,9 +46,9 @@ app/                FastAPI app, UI, tests, Dockerfile
 terraform/          network, EKS, data, CI/CD identity, edge, security and cost
 k8s/                base plus dev, staging and prod overlays (kustomize)
 gitops/             ArgoCD project and application
-platform/           namespaces, secret store, monitoring values
+platform/           namespaces, secret store, monitoring, Kyverno policy, autoscaler values
 .github/            pipelines, Dependabot, CODEOWNERS
-scripts/            bootstrap, bootstrap-state, destroy-state, teardown, verify-clean, promote
+scripts/            bootstrap, state, teardown, verify-clean, promote, verify-deploy, rollback, protect-branches, check-llm, verify-logs, failure-windows
 load-test/          k6
 docs/               guides, architecture, screenshots, reports
 ```

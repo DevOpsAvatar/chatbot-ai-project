@@ -1,0 +1,61 @@
+# Added to the base default-deny: who may talk to the app, and what the app may reach
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: chatbot-staging
+spec:
+  podSelector:
+    matchLabels: { app: chatbot }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+      ports: [{ port: 8000 }]
+    - from: # the post-deploy smoke check
+        - podSelector:
+            matchLabels: { app: chatbot-smoke }
+      ports: [{ port: 8000 }]
+  egress:
+    - to: # database and cache subnets
+        - ipBlock: { cidr: 10.0.48.0/24 }
+        - ipBlock: { cidr: 10.0.49.0/24 }
+      ports: [{ port: 5432 }, { port: 6379 }]
+---
+# The migration Job needs the database and DNS, nothing else
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: chatbot-migrate
+spec:
+  podSelector:
+    matchLabels: { app: chatbot-migrate }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - to:
+        - ipBlock: { cidr: 10.0.48.0/24 }
+        - ipBlock: { cidr: 10.0.49.0/24 }
+      ports: [{ port: 5432 }]
+---
+# The smoke check talks to the app through its Service, and to DNS
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: chatbot-smoke
+spec:
+  podSelector:
+    matchLabels: { app: chatbot-smoke }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - to:
+        - podSelector:
+            matchLabels: { app: chatbot }
+      ports: [{ port: 8000 }]

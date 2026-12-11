@@ -37,3 +37,12 @@ To go further cheaper (and less available): one NAT, `db_multi_az=false`, one ca
 - Credits remaining: **$158.40** (Free Tier page).
 - The budget showed **"0/1 email verified"**: the alert address was never verified, so budget emails would not have been sent. Verify the address when it is created.
 - The Cost Explorer total shows -$0.00 because credits are applied. For real figures, group by Service and exclude the Credit charge type.
+
+## Version 2 additions (estimates)
+| Item | About $/hour |
+|---|---|
+| Staging RDS db.t3.micro, single instance | 0.02 |
+| Staging cache.t3.micro, one node | 0.02 |
+| Extra node while the autoscaler drill runs (m7i-flex.large) | 0.10 |
+| Kyverno and autoscaler pods (run on existing nodes) | 0 |
+Planning figure for a nine hour build day: about $10 to $15. The free model APIs cost nothing but have rate limits.

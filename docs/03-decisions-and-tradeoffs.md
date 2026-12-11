@@ -67,11 +67,11 @@ Stacking Cloudflare in front of CloudFront gives two caches and two WAFs to debu
 | Choice | Why | Trade-off |
 |---|---|---|
 | S3 bucket with versioning and encryption | state is never only on your laptop; old versions can be recovered | state holds the generated database and cache passwords in plain text, so access to the bucket equals access to those passwords |
-| DynamoDB lock table (pay per request) | stops two applies writing at once | the S3 backend's `dynamodb_table` setting is deprecated in favour of `use_lockfile = true` (S3-native locking, no table). Both work today; the table adds a service to create and delete |
+| S3 native locking (`use_lockfile = true`) | stops two applies writing at once with no extra service. Version 1 used a DynamoDB lock table, which the S3 backend now marks as deprecated | needs Terraform 1.11 or newer |
 | Bucket name set at init, not in the file | the name contains the account ID and the repo is public | one extra init flag |
 | Bucket lives outside Terraform | Terraform can't manage the place its own state is stored | it must be deleted last in teardown, by script |
 
-To move to native locking later: replace the `dynamodb_table` line in `backend.tf` with `use_lockfile = true`, run `terraform init -reconfigure -backend-config=backend.hcl`, and delete the table.
+Version 1 used `dynamodb_table`; version 2 switched to `use_lockfile = true`, which writes a lock object next to the state file.
 
 ## Operations
 | Choice | Why | Trade-off |
@@ -95,3 +95,53 @@ To move to native locking later: replace the `dynamodb_table` line in `backend.t
 | SNS topic policy statements need unique `Sid`s | The first apply failed on the policy (`fce637f`) | Small, but only found by running it |
 | `pip` removed from the runtime image | Trivy blocked the build on CVEs in pip's vendored packages (`a3cc744`) | Smaller image; no package installs at runtime |
 | Hotspot DNS dropped during apply | Name lookups to AWS failed mid-apply; re-running `terraform apply` finished the rest | Use a stable network; Terraform is safe to re-run |
+
+
+## Version 2 decisions
+
+### Application
+| Choice | Why | Trade-off |
+|---|---|---|
+| Free OpenAI-compatible models: Groq first, Cerebras as fallback | no card, no paid plan, the existing `openai` client only needs a different base URL; two providers means one rate limit does not take Ada down | free tiers change and have no SLA; small per-minute token limits, so only the last 10 messages are sent as context; prompts go to a third party, so no real personal data |
+| Accounts in the app: scrypt password hashes, signed session cookie (HttpOnly, SameSite=Lax, Secure outside local runs) | free, no extra service, easy to demo and test | sessions are stateless, so logging out removes the cookie but cannot revoke a stolen one before it expires (7 days). Amazon Cognito is the managed alternative |
+| Per-user keys in Valkey (`u:<id>:ctx`, `u:<id>:rl:...`), conversation window of 10 messages, 24 hour expiry | one person's context can never reach another; version 1 shared replies across everyone by message hash | the cache is a convenience: if it is empty, context is rebuilt from Postgres |
+| Rate limits per user (20 a minute, 200 a day) and per address for sign-up and sign-in | protects the free model quota and slows password guessing | counters fail open if Valkey is down, so an outage never locks people out |
+| Persona prompt forbids invented rumours about real people | a model asked to gossip will otherwise make things up about real names | a prompt is a guide, not a guarantee; it is not a moderation system |
+
+### Data and access
+| Choice | Why | Trade-off |
+|---|---|---|
+| App connects as `ada_app` (rows only); a migration Job with the admin login runs before each sync | a stolen app credential cannot drop tables or edit accounts. Proven by tests against real Postgres and by drill 7 | one more moving part (hook Jobs, a second secret) |
+| Small separate RDS and Valkey in staging (single instance, no standby) | catches data-layer problems (permissions, network policy, TLS, migrations) before production | costs a little more per hour; staging cannot show failover behaviour |
+| Dev stays without a database or cache | cheapest place to test the app code | users and chats vanish on restart; dev cannot catch data-layer problems |
+
+### Delivery and safety
+| Choice | Why | Trade-off |
+|---|---|---|
+| Post-sync smoke check in every environment | proves the NEW version serves, reaches its backends and gets a model reply, not just that some pod answers | failure shows in ArgoCD, not in the pipeline, for dev and staging |
+| Production gate in CI (waits for the new version on the public URL) plus automatic rollback of the deploy branch | closes the version 1 gap where a crash-looping release left the pipeline green | rollback reverts only the deploy branch; `main` still contains the bad change and must be reverted by pull request |
+| Branch protection requires `secrets-scan`, `test`, `iac-scan` | the scan was running but the merge button still worked | all changes go through pull requests |
+| Kyverno verifies cosign signatures at admission, two replicas, fail closed | signing was meaningless until something checked it | if Kyverno is unreachable, new pods are refused, hence two replicas spread across nodes. Policy and flags depend on the chart version and must be checked on build day |
+| Cluster Autoscaler, 2 to 4 nodes | extra pods get capacity without manual work | scale-up takes minutes; four nodes is a hard ceiling |
+
+## If this were a real product (documented, not built)
+
+### HTTPS from CloudFront to the ALB
+The edge stays HTTP between CloudFront and the ALB here, because a trusted certificate needs a domain name this project does not own. With one:
+1. Register a domain and create a Route 53 hosted zone.
+2. Request an ACM certificate for `api.<domain>` (or similar) in the ALB's region, validated by DNS; request another in `us-east-1` for the CloudFront name.
+3. Add an HTTPS (443) listener to the ALB with the certificate through the Ingress annotations (`alb.ingress.kubernetes.io/listen-ports`, `certificate-arn`), and redirect 80 to 443.
+4. Set the CloudFront origin protocol policy to `https-only` and the origin domain to the name on the certificate (the default ALB address will not match it).
+5. Allow only port 443 from the CloudFront prefix list in the ALB security group.
+An alternative that needs no domain is a CloudFront VPC origin, which makes the ALB private. That removes the public exposure but still carries HTTP inside AWS.
+
+### GuardDuty
+GuardDuty needs a paid AWS plan, and moving off the Free plan cannot be undone, so version 2 stays on audit-log alarms. In a real account:
+1. Enable a detector with EKS audit-log monitoring and runtime monitoring, S3 and RDS login protection.
+2. `terraform/security_cost.tf` already has the EventBridge rule and SNS target, switched off by `enable_guardduty = false`; set it to `true` and findings reach the same alert email.
+3. Tune: suppress known-benign findings, route high severity to paging and the rest to a daily digest.
+4. Expect a cost that grows with log volume (there is a trial period, so check current pricing first).
+The audit-log alarms remain useful because they catch behaviour specific to this app (exec into a pod, reading production secrets).
+
+### Separate accounts or clusters per environment
+One cluster with three namespaces is cheap and shares failure risk: a cluster upgrade or outage hits all three. A real setup would use an AWS Organization with separate accounts for production and non-production, each with its own cluster, state and identities, and promote the same signed image between them. Not built because it multiplies the baseline cost (another control plane, NAT gateways, nodes) for little extra proof.

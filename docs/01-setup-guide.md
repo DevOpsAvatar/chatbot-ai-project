@@ -73,17 +73,17 @@ Branch protection: for a solo lab, block force pushes and deletion on `main`. In
 ## Stage 3: Infrastructure with Terraform (billing starts)
 
 ### Step 0: bootstrap remote state
-Terraform keeps a state file recording what it built. We store it in S3 (versioned, encrypted, private) with a DynamoDB table so two runs can't write it at once. Terraform can't create its own state bucket, so a script does it first. It costs a few cents at most.
+Terraform keeps a state file recording what it built. We store it in S3 (versioned, encrypted, private) with native S3 locking so two runs can't write it at once. Terraform can't create its own state bucket, so a script does it first. It costs a few cents at most.
 ```bash
 ./scripts/bootstrap-state.sh          # safe to re-run
 ```
-It prints the bucket and table names and writes `terraform/backend.hcl` (git-ignored; it holds your account ID, which is why the bucket name isn't in `backend.tf`). Run `init` after this step, never before. If you already ran `terraform init` or `plan` without it, there may be a local `terraform.tfstate`: use `-migrate-state` below to move it into S3.
+It prints the bucket name and writes `terraform/backend.hcl` (git-ignored; it holds your account ID, which is why the bucket name isn't in `backend.tf`). Run `init` after this step, never before. If you already ran `terraform init` or `plan` without it, there may be a local `terraform.tfstate`: use `-migrate-state` below to move it into S3.
 
 ```bash
 terraform -chdir=terraform init -backend-config=backend.hcl            # new setup
 terraform -chdir=terraform init -backend-config=backend.hcl -migrate-state   # had local state; answer yes
 ```
-You will see a warning that `dynamodb_table` is deprecated. It still works; see the decisions page.
+Terraform 1.11 or newer is required for native S3 locking (`use_lockfile`).
 
 📸 not captured: `03-terraform/00-state-bootstrap.png`. See `00-plan.png` and `0.5-rehearsal-apply.png` for the first plan and the rehearsal apply.
 
@@ -108,12 +108,13 @@ aws secretsmanager put-secret-value --secret-id chatbot/alerting \
   --secret-string "{\"slack_webhook\":\"$HOOK\",\"gmail_app_password\":\"$APP\"}"
 unset HOOK APP
 ```
-Optional real AI replies, for production only (the provider bills this separately from AWS):
+Model keys for Ada (free tiers; one shared secret for all environments). Check them first with `scripts/check-llm.sh`:
 ```bash
-read -rsp "OpenAI key: " K; echo
-aws secretsmanager put-secret-value --secret-id chatbot/prod/openai --secret-string "{\"OPENAI_API_KEY\":\"$K\"}"; unset K
+read -rsp "Groq key: " G; echo; read -rsp "Cerebras key (optional): " C; echo
+aws secretsmanager put-secret-value --secret-id chatbot/llm \
+  --secret-string "{\"GROQ_API_KEY\":\"$G\",\"CEREBRAS_API_KEY\":\"$C\"}"; unset G C
 ```
-`chatbot/dev/openai` and `chatbot/staging/openai` stay empty (mock mode).
+With no key the app runs in labelled demo mode, and the staging and production smoke checks fail on purpose so a missing key is noticed. Version 2 details: [docs/09-v2-build-day.md](09-v2-build-day.md).
 
 📸 `03-terraform/01-apply-complete.png`, `02-vpc-resource-map.png`, `03-nacls.png`, `04-eks-active.png`, `05-nodes.png`, `06-rds-multi-az.png`, `07-secrets-names.png` (names only), `08-ecr.png`, `09-valkey.png`, `10-sns-confirmed.jpeg`
 

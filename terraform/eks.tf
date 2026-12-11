@@ -35,6 +35,11 @@ module "eks" {
       iam_role_additional_policies = {
         cloudwatch = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
       }
+      # Lets the Cluster Autoscaler discover this group and add or remove nodes (2 to 4)
+      tags = {
+        "k8s.io/cluster-autoscaler/enabled"         = "true"
+        "k8s.io/cluster-autoscaler/${var.name}"     = "owned"
+      }
     }
   }
 
@@ -91,5 +96,38 @@ module "eso_identity" {
   external_secrets_create_permission = false
   associations = {
     this = { cluster_name = module.eks.cluster_name, namespace = "external-secrets", service_account = "external-secrets" }
+  }
+}
+
+module "autoscaler_identity" {
+  source  = "terraform-aws-modules/eks-pod-identity/aws"
+  version = "~> 2.0"
+
+  name                              = "${var.name}-autoscaler"
+  attach_cluster_autoscaler_policy  = true
+  cluster_autoscaler_cluster_names  = [module.eks.cluster_name]
+  associations = {
+    this = { cluster_name = module.eks.cluster_name, namespace = "kube-system", service_account = "cluster-autoscaler" }
+  }
+}
+
+# Kyverno reads image signatures from ECR when it checks images at admission
+module "kyverno_identity" {
+  source  = "terraform-aws-modules/eks-pod-identity/aws"
+  version = "~> 2.0"
+
+  name                = "${var.name}-kyverno"
+  attach_custom_policy = true
+  policy_statements = [{
+    sid       = "EcrAuth"
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+    }, {
+    sid       = "EcrRead"
+    actions   = ["ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability", "ecr:DescribeImages"]
+    resources = [aws_ecr_repository.app.arn]
+  }]
+  associations = {
+    this = { cluster_name = module.eks.cluster_name, namespace = "kyverno", service_account = "kyverno-admission-controller" }
   }
 }
