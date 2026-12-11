@@ -1,6 +1,7 @@
 // Availability test through the PUBLIC front door (CloudFront), signed in as real users.
 //   k6 run -e BASE_URL=https://xxxx.cloudfront.net load-test/load.js
 //
+// About 4 requests a second, which stays under the WAF limit of 2000 requests per 5 minutes per address.
 // It mostly reads (/api/me, /api/history: authentication plus a database lookup) and sends only an
 // occasional chat, so it measures the platform without burning the free model quota.
 // Every failure prints a timestamp, so you can line the error window up with the node
@@ -18,7 +19,7 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 export const options = {
   scenarios: {
-    steady: { executor: 'constant-vus', vus: 6, duration: __ENV.DURATION || '10m' },
+    steady: { executor: 'constant-vus', vus: 4, duration: __ENV.DURATION || '10m' },
   },
   thresholds: {
     http_req_failed: ['rate<0.30'],
@@ -62,5 +63,5 @@ export default function (data) {
     const ok = check(res, { 'chat is 200 or rate limited': (r) => r.status === 200 || r.status === 429 });
     if (!ok) console.error(`${new Date().toISOString()} FAIL chat status=${res.status}`);
   }
-  sleep(1);
+  sleep(2);
 }

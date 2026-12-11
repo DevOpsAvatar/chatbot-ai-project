@@ -140,7 +140,11 @@ jobs:
       - name: Verify production is serving the new version
         id: verify
         run: |
-          [ -n "${{ vars.PROD_URL }}" ] || { echo "Set the PROD_URL repository variable (terraform output cloudfront_url)" >&2; exit 1; }
+          if [ -z "${{ vars.PROD_URL }}" ]; then
+            # Only expected on the very first deploy: CloudFront does not exist until production has an ALB.
+            echo "::warning::PROD_URL is not set, so this deploy was NOT verified. Set it after the edge stage: gh variable set PROD_URL --body \"\$(terraform -chdir=terraform output -raw cloudfront_url)\""
+            exit 0
+          fi
           ./scripts/verify-deploy.sh "${{ vars.PROD_URL }}" "${{ github.sha }}" 600
       - name: Roll back production automatically
         if: steps.verify.outcome == 'failure'

@@ -54,8 +54,8 @@ Plan for about 9 hours including breaks, and about $10 to $15 of AWS spend at th
     --secret-string "{\"GROQ_API_KEY\":\"$G\",\"CEREBRAS_API_KEY\":\"$C\"}"; unset G C
   ```
   To require an invite code at sign-up, add `"INVITE_CODE":"your-code"` to that JSON.
-- After `terraform apply`, set the repository variable the production gate needs:
-  `gh variable set PROD_URL --body "$(terraform -chdir=terraform output -raw cloudfront_url)"`
+- After the edge stage, set the repository variable the production gate needs:
+  `gh variable set PROD_URL --body "$(terraform -chdir=terraform output -raw cloudfront_url)"`. Until it is set, production deploys are not verified (the pipeline prints a warning).
 - Branch protection (after the first green pipeline): `./scripts/protect-branches.sh`. From then on, changes reach `main` through pull requests.
 - `bootstrap.sh` now also installs the Cluster Autoscaler and Kyverno. Record `helm list -A`.
 - Terraform creates the staging database and cache; ArgoCD runs the migration Job before each sync of staging and production, and a smoke Job after each sync of every environment.
