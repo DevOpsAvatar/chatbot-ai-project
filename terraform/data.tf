@@ -185,7 +185,7 @@ resource "aws_secretsmanager_secret_version" "migrate" {
 # Terraform will not overwrite them. Add "INVITE_CODE" here to require a code at sign-up.
 resource "aws_secretsmanager_secret_version" "llm" {
   secret_id     = aws_secretsmanager_secret.all["llm"].id
-  secret_string = jsonencode({ GROQ_API_KEY = "", CEREBRAS_API_KEY = "" })
+  secret_string = jsonencode({ GROQ_API_KEY = "", CEREBRAS_API_KEY = "", MISTRAL_API_KEY = "", NVIDIA_API_KEY = "", OPENROUTER_API_KEY = "" })
   lifecycle { ignore_changes = [secret_string] }
 }
 resource "aws_secretsmanager_secret_version" "alerting" {
