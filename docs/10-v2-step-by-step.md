@@ -260,3 +260,65 @@ Check Billing next day and again after about 48 hours. Fill the `[AMOUNT]` place
 | Prod gate rolled back a release | it found the new version unhealthy: read the run log, fix, and ship a new commit |
 | Cluster Autoscaler not found | the deployment name differs by chart version: `kubectl -n kube-system get deploy` |
 | Other | the troubleshooting table in [01-setup-guide.md](01-setup-guide.md) |
+
+## Evidence: what to screenshot, when, and how to push it
+
+### Rules
+- Save each file at `docs/screenshots/<folder>/<name>.png` as you go, with the exact names below. Include the browser or terminal title bar and a visible clock where possible.
+- **Blur before saving:** AWS account ID, your IP, email, Slack webhook, ArgoCD or Grafana passwords, API keys, the `node ...` label under replies (it holds part of a private IP).
+- Capture at the moment it happens. Anything you did not capture is listed as "not captured" in the docs, not recreated.
+
+### Where each screenshot is taken
+| When (guide step) | Screenshot | What it must show |
+|---|---|---|
+| A3 | `00-prep/03-tool-versions.png` | the version commands from A2 (terraform 1.11+) |
+| A4 | `01-local/02-chat-ui.png` | Ada signed in, with a contextual reply and the receipt line |
+| A5 | `01-local/03-tests-pass.png` | pytest: all passed, none skipped |
+| A5 | `01-local/01-compose-up.png` | `docker compose ps` with app, db, redis |
+| B1 | `03-terraform/00-state-bootstrap.png` | output of `bootstrap-state.sh` (blur account ID) |
+| B2 | `03-terraform/00-plan.png`, `01-apply-complete.png` | plan summary and "Apply complete" |
+| B2 | `03-terraform/02-vpc-resource-map.png`, `04-eks-active.png`, `06-rds-multi-az.png`, `07-secrets-names.png` | AWS console: VPC resource map, EKS Active, prod RDS Multi-AZ, secret names only |
+| B2 | `17-staging-data/00-staging-rds-valkey.png` | console: the small staging RDS and Valkey |
+| B4 | `04-platform/01-nodes-two-azs.png`, `02-pods-running.png`, `03-helm-list.png` | nodes in two zones, all pods Running, helm list |
+| B4 | `15-kyverno/03-policy.png` | `kubectl get clusterpolicy verify-signed-images -o yaml` |
+| B6 | `02-github/05-environments.png`, `05-pipeline-gitops/01-pipeline-green.png`, `02-ecr-image.png` | environments list, green run (waiting at production), image in ECR |
+| B7 | `05-pipeline-gitops/03-argocd-synced.png`, `04-pods.png` | ArgoCD dev and staging Synced and Healthy, pods |
+| B7 | `17-staging-data/00-smoke-job.png` | smoke Job log showing it passed |
+| B8 | `05-pipeline-gitops/07-prod-approval.png`, `06-dev-staging-and-prod.png` | approval screen, then all three apps healthy |
+| B9 | `06-edge/01-chat-via-cloudfront.png`, `02-alb-blocked.png`, `03-waf-403.png`, `04-target-group-healthy.png` | chat on the CloudFront URL, ALB curl timing out, WAF 403, healthy target group |
+| B9 | `05-pipeline-gitops/08-verify-deploy.png` | `verify-deploy.sh` passing |
+| B10 | `11-test4-leak/07-branch-protection.png` | the branch rule listing the three required checks |
+| B11 | `05-pipeline-gitops/05-rbac-forbidden.png` | the Forbidden and `no` results |
+| Part C | the 📸 lines under each drill in `docs/09-v2-build-day.md` | folders `09-test2-az` ... `12-test5-k8s`, `15-kyverno`, `16-autoscaling`, `17-staging-data`, `07-observability/04-log-delivery.png` |
+| Part D | `18-ada/01-signup.png`, `02-context-reply.png`, `03-network-response.png`, `04-second-user-isolated.png` and the 15 to 30 s recording (`18-ada/ada-demo.mp4` or a GIF) | sign-up, a follow-up answered from context, browser network tab showing the real API call, a second user not seeing the first user's history |
+| Observability, any time after B9 | `07-observability/01-grafana.png`, `02-prometheus-targets.png`, `06-slack-pipeline-alerts.png` | Grafana panels, targets up, Slack message |
+| E, before teardown | `13-cost/01-cost-explorer.png`, `03-credits.png` | cost by service, credit balance |
+| E, after teardown | `14-teardown/01-destroy-complete.png`, `02-verify-clean.png` | `terraform destroy` complete, `verify-clean.sh` output empty |
+| Next day and +48 h | `13-cost/02-final-bill.png` | the settled bill, then fill `[AMOUNT]` |
+
+### How to push the evidence
+Branch protection (B10) blocks direct pushes to `main`, so evidence goes on a branch and through a pull request. Do it in batches (after B11, after drills, after teardown) so nothing is lost if the session or laptop dies.
+
+First batch, once only:
+```bash
+git checkout main && git pull
+git checkout -b evidence-v2
+```
+Every batch:
+```bash
+git status                                  # only docs/screenshots and docs text should be listed
+pre-commit run --all-files                  # secret scan; fix anything it finds before continuing
+git add docs/screenshots docs
+git commit -m "docs: v2 evidence, <what this batch covers>"
+git push -u origin evidence-v2
+gh pr create --base main --head evidence-v2 --title "v2 evidence: <batch>" --body "Screenshots and notes"
+gh pr checks --watch
+gh pr merge --squash --delete-branch=false
+git checkout main && git pull && git checkout evidence-v2 && git merge main
+```
+Check each image after pushing: open it on GitHub and confirm nothing sensitive is visible. If one is, blur it, replace the file and push again; a leaked key also needs rotating (drill 3 shows how).
+
+Do **not** use `git add -A` on the build day: it can stage `terraform.tfvars`, `backend.hcl` and `.env`. They are git-ignored, but the explicit paths above are the safer habit.
+
+### What to update in the docs after the day
+For each drill, write the result in `docs/09-v2-build-day.md` against its pre-stated pass criteria: pass, fail, or not captured. Update `README.md` status and `docs/05-cost.md` with the real numbers. Then update the LinkedIn post. Commit these in the final batch after teardown.
