@@ -1,18 +1,48 @@
+# Local run: docker compose up --build, then open http://localhost:8000
+# Add GROQ_API_KEY (and optionally CEREBRAS_API_KEY) to a .env file to talk to a live model.
+# Without a key Ada answers in clearly labelled demo mode.
 services:
+  migrate:
+    build: ./app
+    command: ["python", "migrate.py"]
+    environment:
+      DB_HOST: db
+      DB_SSLMODE: disable
+      MIGRATE_DB_USER: chatbot
+      MIGRATE_DB_PASSWORD: local-admin-only
+      APP_DB_PASSWORD: local-app-only
+    depends_on:
+      db: { condition: service_healthy }
+
   app:
     build: ./app
     ports: ["8000:8000"]
     environment:
       DB_HOST: db
-      DB_PASSWORD: local-only
+      DB_USER: ada_app
+      DB_PASSWORD: local-app-only
       DB_SSLMODE: disable
       REDIS_HOST: redis
-    depends_on: [db, redis]
+      SESSION_SECRET: local-only-not-a-secret
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      CEREBRAS_API_KEY: ${CEREBRAS_API_KEY:-}
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_started }
+
   db:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: chatbot
-      POSTGRES_PASSWORD: local-only
+      POSTGRES_PASSWORD: local-admin-only
       POSTGRES_DB: chatbot
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chatbot"]
+      interval: 2s
+      retries: 20
+
   redis:
     image: valkey/valkey:8-alpine

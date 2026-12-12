@@ -5,5 +5,7 @@ resources:
   - ../../base
   - externalsecret.yaml
   - rbac-debug.yaml
+  - networkpolicy.yaml
+  - smoke.yaml
 patches:
   - path: deployment-patch.yaml

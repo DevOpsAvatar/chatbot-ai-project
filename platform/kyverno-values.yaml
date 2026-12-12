@@ -1,0 +1,14 @@
+# Kyverno checks image signatures at admission. Two admission replicas so that losing one node
+# (drill 2) never leaves the webhook unreachable, which would block new pods with the policy set to fail closed.
+admissionController:
+  replicas: 2
+  # VERIFY ON BUILD DAY: lets Kyverno use the pod's AWS identity to read signatures from ECR.
+  # If `kubectl -n kyverno logs deploy/kyverno-admission-controller` shows ECR 401 errors, check this flag name
+  # for the chart version you installed (helm show values kyverno/kyverno | grep -i -B2 -A2 credential).
+  container:
+    extraArgs:
+      - --registryCredentialHelpers=default,amazon
+# Not needed here, and each one costs memory on two small nodes
+backgroundController: { enabled: false }
+cleanupController: { enabled: false }
+reportsController: { enabled: false }

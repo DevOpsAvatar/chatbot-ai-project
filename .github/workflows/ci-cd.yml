@@ -23,6 +23,17 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    # Real Postgres and Redis, so the database-role and cache tests run in CI too
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: chatbot, POSTGRES_PASSWORD: adminpw, POSTGRES_DB: chatbot }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U chatbot" --health-interval 3s --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
@@ -31,6 +42,7 @@ jobs:
       - run: pip install -r app/requirements-dev.txt
       - run: ruff check app
       - run: pytest --cov=app --cov-report=xml
+        env: { TEST_DB_HOST: localhost, TEST_REDIS_HOST: localhost }
       - run: pip-audit -r app/requirements.txt
       - name: SonarQube Cloud
         if: ${{ env.SONAR_TOKEN != '' }}
@@ -67,7 +79,7 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: us-east-1
       - uses: aws-actions/amazon-ecr-login@v2
-      - run: docker build --pull -t "$IMAGE:$TAG" app
+      - run: docker build --pull --build-arg GIT_SHA="$TAG" -t "$IMAGE:$TAG" app
       - name: Smoke test the container
         run: |
           docker run -d --name smoke -p 8000:8000 "$IMAGE:$TAG"
@@ -125,6 +137,18 @@ jobs:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - run: ./scripts/promote.sh prod "${{ vars.ECR_REPOSITORY }}:${{ github.sha }}"
+      - name: Verify production is serving the new version
+        id: verify
+        run: |
+          if [ -z "${{ vars.PROD_URL }}" ]; then
+            # Only expected on the very first deploy: CloudFront does not exist until production has an ALB.
+            echo "::warning::PROD_URL is not set, so this deploy was NOT verified. Set it after the edge stage: gh variable set PROD_URL --body \"\$(terraform -chdir=terraform output -raw cloudfront_url)\""
+            exit 0
+          fi
+          ./scripts/verify-deploy.sh "${{ vars.PROD_URL }}" "${{ github.sha }}" 600
+      - name: Roll back production automatically
+        if: steps.verify.outcome == 'failure'
+        run: ./scripts/rollback.sh prod
 
   notify:
     if: always() && github.event_name != 'pull_request'

@@ -1,0 +1,50 @@
+# Runs after every sync (ArgoCD PostSync hook): proves the NEW version is serving and can
+# reach its database, cache and model. A failure shows the sync as failed in ArgoCD.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: chatbot-smoke
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 240
+  template:
+    metadata:
+      labels: { app: chatbot-smoke }
+      annotations:
+        instrumentation.opentelemetry.io/inject-java: "false"
+        instrumentation.opentelemetry.io/inject-python: "false"
+        instrumentation.opentelemetry.io/inject-nodejs: "false"
+        instrumentation.opentelemetry.io/inject-dotnet: "false"
+        cloudwatch.aws.amazon.com/auto-annotate-java: "false"
+        cloudwatch.aws.amazon.com/auto-annotate-python: "false"
+        cloudwatch.aws.amazon.com/auto-annotate-nodejs: "false"
+        cloudwatch.aws.amazon.com/auto-annotate-dotnet: "false"
+    spec:
+      restartPolicy: Never
+      serviceAccountName: chatbot
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: smoke
+          image: chatbot
+          command: ["python", "smoke.py"]
+          env:
+            - { name: BASE_URL, value: "http://chatbot" }
+            - { name: SMOKE_REQUIRE_LIVE_MODEL, value: "false" }
+          envFrom: [{ secretRef: { name: chatbot-env } }]
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]

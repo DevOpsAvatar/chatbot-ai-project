@@ -1,0 +1,30 @@
+# Only images signed by this repo's pipeline may run in the app namespaces.
+# The pipeline signs with cosign "keyless": the signature records WHICH workflow in WHICH repo
+# on WHICH branch produced the image, so a copy pushed by hand (drill 6) has no valid signature.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-signed-images
+spec:
+  validationFailureAction: Enforce
+  failurePolicy: Fail
+  webhookTimeoutSeconds: 30
+  background: false
+  rules:
+    - name: ecr-images-signed-by-our-pipeline
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [chatbot-dev, chatbot-staging, chatbot-prod]
+      verifyImages:
+        - imageReferences: ["*.dkr.ecr.*.amazonaws.com/chatbot*"]
+          required: true
+          mutateDigest: false # keep the tag in the manifest so ArgoCD sees no drift
+          verifyDigest: false # the signature is checked against the digest the tag points to now
+          attestors:
+            - entries:
+                - keyless:
+                    issuer: https://token.actions.githubusercontent.com
+                    subject: https://github.com/DevOpsAvatar/chatbot-ai-project/.github/workflows/ci-cd.yml@refs/heads/main
+                    rekor: { url: https://rekor.sigstore.dev }
