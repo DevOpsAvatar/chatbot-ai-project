@@ -137,7 +137,7 @@ kubectl get clusterpolicy verify-signed-images
 kubectl -n kube-system get deploy | grep -i autoscaler
 kubectl -n monitoring get externalsecret
 ```
-**Known risk:** the Kyverno flag that lets it read ECR signatures (`--registryCredentialHelpers=default,amazon`) and the chart values were not verified against the real chart. If app pods are later refused with a signature error that is *not* an "unsigned image" error, switch the policy to audit while you fix it:
+**Known risk:** Kyverno values were not fully verified against the real chart (build day 1: a list-vs-map mistake in `extraArgs` crash-looped the admission pods; fixed). If app pods are later refused with a signature error that is *not* an "unsigned image" error, switch the policy to audit while you fix it:
 ```bash
 kubectl patch clusterpolicy verify-signed-images --type merge -p '{"spec":{"validationFailureAction":"Audit"}}'
 ```
