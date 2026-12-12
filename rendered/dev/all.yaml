@@ -138,7 +138,7 @@ spec:
         envFrom:
         - secretRef:
             name: chatbot-env
-        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:3feff02f1e173a49ef6e53c36349bf84c37c8ba6
+        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:cd8adcaa7ba9144b8b4d1006a0c612368cf41031
         lifecycle:
           preStop:
             sleep:
@@ -159,7 +159,7 @@ spec:
           periodSeconds: 5
         resources:
           limits:
-            memory: 128Mi
+            memory: 256Mi
           requests:
             cpu: 100m
             memory: 128Mi
@@ -190,6 +190,73 @@ spec:
       - emptyDir: {}
         name: tmp
 ---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+  name: chatbot-smoke
+  namespace: chatbot-dev
+spec:
+  activeDeadlineSeconds: 240
+  backoffLimit: 0
+  template:
+    metadata:
+      annotations:
+        cloudwatch.aws.amazon.com/auto-annotate-dotnet: "false"
+        cloudwatch.aws.amazon.com/auto-annotate-java: "false"
+        cloudwatch.aws.amazon.com/auto-annotate-nodejs: "false"
+        cloudwatch.aws.amazon.com/auto-annotate-python: "false"
+        instrumentation.opentelemetry.io/inject-dotnet: "false"
+        instrumentation.opentelemetry.io/inject-java: "false"
+        instrumentation.opentelemetry.io/inject-nodejs: "false"
+        instrumentation.opentelemetry.io/inject-python: "false"
+      labels:
+        app: chatbot-smoke
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - command:
+        - python
+        - smoke.py
+        env:
+        - name: BASE_URL
+          value: http://chatbot
+        - name: SMOKE_REQUIRE_LIVE_MODEL
+          value: "false"
+        envFrom:
+        - secretRef:
+            name: chatbot-env
+        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:cd8adcaa7ba9144b8b4d1006a0c612368cf41031
+        name: smoke
+        resources:
+          limits:
+            memory: 128Mi
+          requests:
+            cpu: 50m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        - mountPath: /tmp
+          name: tmp
+      restartPolicy: Never
+      securityContext:
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: chatbot
+      volumes:
+      - emptyDir: {}
+        name: tmp
+---
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:
@@ -198,13 +265,40 @@ metadata:
 spec:
   dataFrom:
   - extract:
-      key: chatbot/dev/openai
+      key: chatbot/dev/app
+  - extract:
+      key: chatbot/llm
   refreshInterval: 1m
   secretStoreRef:
     kind: ClusterSecretStore
     name: aws-secrets
   target:
     name: chatbot-env
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: chatbot-dev
+  namespace: chatbot-dev
+spec:
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: monitoring
+    ports:
+    - port: 8000
+  - from:
+    - podSelector:
+        matchLabels:
+          app: chatbot-smoke
+    ports:
+    - port: 8000
+  podSelector:
+    matchLabels:
+      app: chatbot
+  policyTypes:
+  - Ingress
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -233,6 +327,34 @@ spec:
   podSelector:
     matchLabels:
       app: chatbot
+  policyTypes:
+  - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: chatbot-smoke
+  namespace: chatbot-dev
+spec:
+  egress:
+  - ports:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP
+    to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+  - ports:
+    - port: 8000
+    to:
+    - podSelector:
+        matchLabels:
+          app: chatbot
+  podSelector:
+    matchLabels:
+      app: chatbot-smoke
   policyTypes:
   - Egress
 ---
