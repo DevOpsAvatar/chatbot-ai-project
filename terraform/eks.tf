@@ -37,8 +37,8 @@ module "eks" {
       }
       # Lets the Cluster Autoscaler discover this group and add or remove nodes (2 to 4)
       tags = {
-        "k8s.io/cluster-autoscaler/enabled"         = "true"
-        "k8s.io/cluster-autoscaler/${var.name}"     = "owned"
+        "k8s.io/cluster-autoscaler/enabled"     = "true"
+        "k8s.io/cluster-autoscaler/${var.name}" = "owned"
       }
     }
   }
@@ -103,9 +103,9 @@ module "autoscaler_identity" {
   source  = "terraform-aws-modules/eks-pod-identity/aws"
   version = "~> 2.0"
 
-  name                              = "${var.name}-autoscaler"
-  attach_cluster_autoscaler_policy  = true
-  cluster_autoscaler_cluster_names  = [module.eks.cluster_name]
+  name                             = "${var.name}-autoscaler"
+  attach_cluster_autoscaler_policy = true
+  cluster_autoscaler_cluster_names = [module.eks.cluster_name]
   associations = {
     this = { cluster_name = module.eks.cluster_name, namespace = "kube-system", service_account = "cluster-autoscaler" }
   }
@@ -116,7 +116,7 @@ module "kyverno_identity" {
   source  = "terraform-aws-modules/eks-pod-identity/aws"
   version = "~> 2.0"
 
-  name                = "${var.name}-kyverno"
+  name                 = "${var.name}-kyverno"
   attach_custom_policy = true
   policy_statements = [{
     sid       = "EcrAuth"
