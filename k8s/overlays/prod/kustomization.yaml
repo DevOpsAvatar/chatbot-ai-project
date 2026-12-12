@@ -9,5 +9,7 @@ resources:
   - hpa.yaml
   - pdb.yaml
   - monitoring.yaml
+  - migrate.yaml
+  - smoke.yaml
 patches:
   - path: deployment-patch.yaml

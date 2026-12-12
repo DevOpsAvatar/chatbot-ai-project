@@ -1,0 +1,11 @@
+# Adds and removes worker nodes (2 to 4) when pods cannot be scheduled
+autoDiscovery:
+  clusterName: chatbot-ai
+awsRegion: us-east-1
+rbac:
+  serviceAccount:
+    name: cluster-autoscaler
+extraArgs:
+  balance-similar-node-groups: true
+  scale-down-unneeded-time: 5m   # shorter than the 10m default so the drill finishes sooner
+  scale-down-delay-after-add: 5m

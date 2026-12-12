@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Creates the S3 bucket and DynamoDB table that hold Terraform state.
+# Creates the S3 bucket that holds Terraform state. Locking uses S3 itself (use_lockfile),
+# so there is no DynamoDB table.
 # Safe to re-run: existing resources are left alone and settings are re-applied.
 # Run once, before the first `terraform init`. Needs AWS admin credentials.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 REGION=us-east-1
-TABLE=chatbot-ai-tfstate-lock
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 BUCKET="chatbot-ai-tfstate-$ACCOUNT"
 export AWS_DEFAULT_REGION=$REGION
@@ -32,25 +32,12 @@ aws s3api put-bucket-policy --bucket "$BUCKET" --policy "{
     \"Condition\":{\"Bool\":{\"aws:SecureTransport\":\"false\"}}}]}"
 aws s3api put-bucket-tagging --bucket "$BUCKET" --tagging 'TagSet=[{Key=Project,Value=chatbot-ai}]'
 
-echo "Table: $TABLE"
-if aws dynamodb describe-table --table-name "$TABLE" >/dev/null 2>&1; then
-  echo "  table exists"
-else
-  echo "  creating table"
-  aws dynamodb create-table --table-name "$TABLE" \
-    --attribute-definitions AttributeName=LockID,AttributeType=S \
-    --key-schema AttributeName=LockID,KeyType=HASH \
-    --billing-mode PAY_PER_REQUEST \
-    --tags Key=Project,Value=chatbot-ai >/dev/null
-  aws dynamodb wait table-exists --table-name "$TABLE"
-fi
-
 printf 'bucket = "%s"\n' "$BUCKET" > terraform/backend.hcl
 
 cat <<DONE
 
 State bucket : $BUCKET
-Lock table   : $TABLE
+Locking      : S3 native lockfile (Terraform 1.11+)
 Wrote        : terraform/backend.hcl (git-ignored)
 
 Next: terraform -chdir=terraform init -backend-config=backend.hcl

@@ -1,0 +1,63 @@
+# Runs before every sync (ArgoCD PreSync hook): creates the tables and the limited ada_app role.
+# It uses the admin login from chatbot/staging/migrate, which the app pods never receive.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: chatbot-migrate
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  refreshInterval: 1m
+  secretStoreRef: { name: aws-secrets, kind: ClusterSecretStore }
+  target: { name: chatbot-migrate }
+  dataFrom:
+    - extract: { key: chatbot/staging/migrate }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: chatbot-migrate
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  backoffLimit: 4
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels: { app: chatbot-migrate }
+      annotations:
+        instrumentation.opentelemetry.io/inject-java: "false"
+        instrumentation.opentelemetry.io/inject-python: "false"
+        instrumentation.opentelemetry.io/inject-nodejs: "false"
+        instrumentation.opentelemetry.io/inject-dotnet: "false"
+        cloudwatch.aws.amazon.com/auto-annotate-java: "false"
+        cloudwatch.aws.amazon.com/auto-annotate-python: "false"
+        cloudwatch.aws.amazon.com/auto-annotate-nodejs: "false"
+        cloudwatch.aws.amazon.com/auto-annotate-dotnet: "false"
+    spec:
+      restartPolicy: Never
+      serviceAccountName: chatbot
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: migrate
+          image: chatbot
+          command: ["python", "migrate.py"]
+          envFrom: [{ secretRef: { name: chatbot-migrate } }]
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]

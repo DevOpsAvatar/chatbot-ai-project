@@ -8,7 +8,7 @@ First, save every screenshot, and check `git status`.
 It deletes the ArgoCD app and Ingress (removing the ALB Terraform does not know about), waits, runs `terraform destroy` (type `yes`; CloudFront takes a while), removes leftover log groups, and lists what remains.
 
 ## Last: delete the Terraform state storage
-`teardown.sh` leaves the state bucket and lock table, because `terraform destroy` needs them. Once it has finished and `terraform state list` is empty:
+`teardown.sh` leaves the state bucket (version 1 also had a lock table), because `terraform destroy` needs them. Once it has finished and `terraform state list` is empty:
 ```bash
 ./scripts/destroy-state.sh
 ```

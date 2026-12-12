@@ -1,0 +1,36 @@
+# Dev has no database or cache. It still needs to allow the post-deploy smoke check.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: chatbot-dev
+spec:
+  podSelector:
+    matchLabels: { app: chatbot }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+      ports: [{ port: 8000 }]
+    - from:
+        - podSelector:
+            matchLabels: { app: chatbot-smoke }
+      ports: [{ port: 8000 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: chatbot-smoke
+spec:
+  podSelector:
+    matchLabels: { app: chatbot-smoke }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - to:
+        - podSelector:
+            matchLabels: { app: chatbot }
+      ports: [{ port: 8000 }]
