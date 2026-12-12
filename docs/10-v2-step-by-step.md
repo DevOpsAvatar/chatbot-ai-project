@@ -133,15 +133,15 @@ kubectl get nodes -L topology.kubernetes.io/zone     # 2 nodes, 2 zones
 ./scripts/bootstrap.sh       # LB controller, External Secrets, monitoring, autoscaler, Kyverno + policy, ArgoCD
 kubectl get pods -A
 kubectl -n kyverno get pods                           # admission pods Running
-kubectl get clusterpolicy verify-signed-images
+kubectl get imagevalidatingpolicy verify-signed-images
 kubectl -n kube-system get deploy | grep -i autoscaler
 kubectl -n monitoring get externalsecret
 ```
 **Known risk:** Kyverno values were not fully verified against the real chart (build day 1: a list-vs-map mistake in `extraArgs` crash-looped the admission pods; fixed). If app pods are later refused with a signature error that is *not* an "unsigned image" error, switch the policy to audit while you fix it:
 ```bash
-kubectl patch clusterpolicy verify-signed-images --type merge -p '{"spec":{"validationFailureAction":"Audit"}}'
+kubectl patch imagevalidatingpolicy verify-signed-images --type merge -p '{"spec":{"validationActions":["Audit"]}}'
 ```
-Record that you did, and switch back to `Enforce` before drill 5.
+Record that you did, and switch back to `Deny` (`validationActions`) before drill 5.
 
 ### B5. Point GitHub at the new AWS account resources
 ```bash
@@ -285,7 +285,7 @@ Check Billing next day and again after about 48 hours. Fill the `[AMOUNT]` place
 | B2 | `03-terraform/02-vpc-resource-map.png`, `04-eks-active.png`, `06-rds-multi-az.png`, `07-secrets-names.png` | AWS console: VPC resource map, EKS Active, prod RDS Multi-AZ, secret names only |
 | B2 | `17-staging-data/00-staging-rds-valkey.png` | console: the small staging RDS and Valkey |
 | B4 | `04-platform/01-nodes-two-azs.png`, `02-pods-running.png`, `03-helm-list.png` | nodes in two zones, all pods Running, helm list |
-| B4 | `15-kyverno/03-policy.png` | `kubectl get clusterpolicy verify-signed-images -o yaml` |
+| B4 | `15-kyverno/03-policy.png` | `kubectl get imagevalidatingpolicy verify-signed-images -o yaml` |
 | B6 | `02-github/05-environments.png`, `05-pipeline-gitops/01-pipeline-green.png`, `02-ecr-image.png` | environments list, green run (waiting at production), image in ECR |
 | B7 | `05-pipeline-gitops/03-argocd-synced.png`, `04-pods.png` | ArgoCD dev and staging Synced and Healthy, pods |
 | B7 | `17-staging-data/00-smoke-job.png` | smoke Job log showing it passed |

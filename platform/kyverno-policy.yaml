@@ -1,30 +1,50 @@
 # Only images signed by this repo's pipeline may run in the app namespaces.
 # The pipeline signs with cosign "keyless": the signature records WHICH workflow in WHICH repo
-# on WHICH branch produced the image, so a copy pushed by hand (drill 6) has no valid signature.
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+# on WHICH branch produced the image, so a copy pushed by hand (drill 5) has no valid signature.
+#
+# Build day 1 lesson: Kyverno 1.20 no longer accepts the old kyverno.io/v1 ClusterPolicy, so this is an
+# ImageValidatingPolicy (policies.kyverno.io, CEL based). Unverified on a real cluster until build day 2.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
 metadata:
   name: verify-signed-images
 spec:
-  validationFailureAction: Enforce
+  validationActions: [Deny] # set to [Audit] to log violations without blocking
   failurePolicy: Fail
-  webhookTimeoutSeconds: 30
-  background: false
-  rules:
-    - name: ecr-images-signed-by-our-pipeline
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-              namespaces: [chatbot-dev, chatbot-staging, chatbot-prod]
-      verifyImages:
-        - imageReferences: ["*.dkr.ecr.*.amazonaws.com/chatbot*"]
-          required: true
-          mutateDigest: false # keep the tag in the manifest so ArgoCD sees no drift
-          verifyDigest: false # the signature is checked against the digest the tag points to now
-          attestors:
-            - entries:
-                - keyless:
-                    issuer: https://token.actions.githubusercontent.com
-                    subject: https://github.com/DevOpsAvatar/chatbot-ai-project/.github/workflows/ci-cd.yml@refs/heads/main
-                    rekor: { url: https://rekor.sigstore.dev }
+  webhookConfiguration:
+    timeoutSeconds: 30
+  evaluation:
+    background:
+      enabled: false
+  validationConfigurations:
+    required: true
+    mutateDigest: false # keep the tag in the manifest so ArgoCD sees no drift
+    verifyDigest: false # the signature is checked against the digest the tag points to now
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: [chatbot-dev, chatbot-staging, chatbot-prod]
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  matchImageReferences:
+    - glob: "*.dkr.ecr.*.amazonaws.com/chatbot*"
+  credentials:
+    providers: [amazon] # reads ECR with the Kyverno pod's AWS identity (Pod Identity)
+  attestors:
+    - name: cosign
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: https://github.com/DevOpsAvatar/chatbot-ai-project/.github/workflows/ci-cd.yml@refs/heads/main
+        ctlog:
+          url: https://rekor.sigstore.dev
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.cosign])).all(e, e > 0)
+      message: "Image is not signed by this repository's pipeline"

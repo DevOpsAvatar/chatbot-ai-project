@@ -111,9 +111,9 @@ helm list -A
 ```
 📸 `04-platform/03-helm-list.png` (includes cluster-autoscaler and kyverno).
 ```bash
-kubectl get clusterpolicy verify-signed-images -o yaml
+kubectl get imagevalidatingpolicy verify-signed-images -o yaml
 ```
-📸 `15-kyverno/03-policy.png` (Enforce, your repo's workflow subject).
+📸 `15-kyverno/03-policy.png` (Deny, your repo workflow subject).
 ```bash
 ./scripts/push-evidence.sh "checkpoint 3: platform tools"
 ```
