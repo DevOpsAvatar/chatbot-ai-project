@@ -97,6 +97,16 @@ Version 1 used `dynamodb_table`; version 2 switched to `use_lockfile = true`, wh
 | Hotspot DNS dropped during apply | Name lookups to AWS failed mid-apply; re-running `terraform apply` finished the rest | Use a stable network; Terraform is safe to re-run |
 
 
+## Changes forced by the local version 2 run (12 December 2026)
+Found while running Ada on a laptop with Docker Compose, before any AWS spend.
+| Change | What happened | Trade-off or lesson |
+|---|---|---|
+| Fallback model is Gemini, not Cerebras or Mistral | The Cerebras site would not load. A Mistral key was refused with `402 billing_no_api_budget_configured` because the account had no active plan. A Gemini key from Google AI Studio worked straight away. The provider list is now Groq, then Gemini | `/api/ready` lists a provider as soon as a key is present, not when the key works. Test every key with a real call (`scripts/check-llm.sh`) |
+| Gemini default pinned to `gemini-3.5-flash-lite` | Timed with `curl`: `gemini-flash-latest` took 34 seconds, the lite models about 1.3 seconds, and `gemini-2.5-flash-lite` returned 404. The app gives each provider 20 seconds, so the slow alias would have timed out as a fallback | Time each candidate model before choosing one. A pinned name keeps drill results reproducible, but pinned names are eventually retired, so re-check before the build day |
+| Login throttle test made deterministic | `test_login_attempts_are_throttled` failed once: seven attempts straddled a minute boundary (four in one minute, three in the next), so no counter passed the limit of 5. The limiter counts per calendar minute (a fixed window) | The test now freezes the clock. The real trade-off: a fixed window allows up to twice the limit across a boundary. A sliding window would be the later improvement |
+| Shell variables beat `.env` in Docker Compose | A test with a deliberately bad Groq key still returned Groq answers, because keys exported earlier with `set -a; . ./.env` take priority over `.env`. After clearing them, Groq returned `401` as intended | Load keys for a one-off check inside a subshell `( set -a; . ./.env; ... )`, or `unset` them afterwards |
+| Integration tests need the database port and the local admin password | The tests failed with connection refused, then with a password error. Compose does not publish the database or cache ports, and the tests default to the CI password | A local-only `docker-compose.override.yml` (kept out of git) publishes the ports, and the run uses `TEST_DB_ADMIN_PASSWORD=local-admin-only`. All 42 tests then passed |
+
 ## Version 2 decisions
 
 ### Application
