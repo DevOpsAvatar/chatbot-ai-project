@@ -134,7 +134,10 @@ gh pr close <number> --delete-branch
 ```bash
 # create a new key in the Groq console, then:
 read -rsp "NEW Groq key: " G; echo
-aws secretsmanager put-secret-value --secret-id chatbot/llm --secret-string "{\"GROQ_API_KEY\":\"$G\",\"CEREBRAS_API_KEY\":\"\"}"; unset G
+# keep the other providers' keys: read the current secret, change only GROQ_API_KEY
+CUR=$(aws secretsmanager get-secret-value --secret-id chatbot/llm --query SecretString --output text)
+aws secretsmanager put-secret-value --secret-id chatbot/llm \
+  --secret-string "$(echo "$CUR" | jq -c --arg g "$G" '.GROQ_API_KEY=$g')"; unset G CUR
 kubectl -n chatbot-prod get externalsecret chatbot-env -w       # wait for SecretSynced
 kubectl -n chatbot-prod rollout restart deploy/chatbot           # pods read keys at start
 kubectl -n chatbot-prod rollout status deploy/chatbot
