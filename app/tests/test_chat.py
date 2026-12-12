@@ -93,16 +93,16 @@ def test_chat_survives_a_database_write_failure(make_user, model, monkeypatch):
 
 def test_fallback_to_second_provider(make_user, monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "g")
-    monkeypatch.setenv("CEREBRAS_API_KEY", "c")
+    monkeypatch.setenv("GEMINI_API_KEY", "c")
 
     def fake(provider, messages):
         if provider.name == "groq":
             raise RuntimeError("429 rate limited")
-        return "from cerebras"
+        return "from gemini"
 
     monkeypatch.setattr(llm, "_call", fake)
     body = make_user().post("/api/chat", json={"message": "hi"}).json()
-    assert body["provider"] == "cerebras" and body["reply"] == "from cerebras"
+    assert body["provider"] == "gemini" and body["reply"] == "from gemini"
 
 
 def test_all_providers_failing_gives_a_clear_503(make_user, monkeypatch):

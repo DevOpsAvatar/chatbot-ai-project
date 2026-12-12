@@ -51,30 +51,10 @@ def providers() -> list[Provider]:
             os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
         ),
         Provider(
-            "cerebras",
-            os.getenv("CEREBRAS_BASE_URL", "https://api.cerebras.ai/v1"),
-            "CEREBRAS_API_KEY",
-            os.getenv("CEREBRAS_MODEL", "gpt-oss-120b"),
-        ),
-        # More free OpenAI-compatible options, used only if their key is set (model names: confirm
-        # with scripts/check-llm.sh, they change).
-        Provider(
-            "mistral",
-            os.getenv("MISTRAL_BASE_URL", "https://api.mistral.ai/v1"),
-            "MISTRAL_API_KEY",
-            os.getenv("MISTRAL_MODEL", "mistral-small-latest"),
-        ),
-        Provider(
-            "nvidia",
-            os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1"),
-            "NVIDIA_API_KEY",
-            os.getenv("NVIDIA_MODEL", "meta/llama-3.3-70b-instruct"),
-        ),
-        Provider(
-            "openrouter",
-            os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),
-            "OPENROUTER_API_KEY",
-            os.getenv("OPENROUTER_MODEL", "openrouter/free"),
+            "gemini",
+            os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai"),
+            "GEMINI_API_KEY",
+            os.getenv("GEMINI_MODEL", "gemini-flash-latest"),
         ),
     ]
     return [p for p in all_providers if p.key]

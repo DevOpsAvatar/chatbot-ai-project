@@ -87,7 +87,7 @@ def main() -> None:
     if status != 200 or not chat.get("reply"):
         fail(f"chat failed: {status} {chat}")
     if REQUIRE_LIVE and chat.get("provider") == "mock":
-        fail("no live model is configured (GROQ_API_KEY / CEREBRAS_API_KEY)")
+        fail("no live model is configured (GROQ_API_KEY / GEMINI_API_KEY)")
     print(f"chat ok: provider={chat['provider']} model={chat['model']} {chat['latency_ms']}ms saved={chat.get('saved')}", flush=True)
     call("POST", "/api/chat/reset")
     print("SMOKE PASSED", flush=True)

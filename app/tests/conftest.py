@@ -1,7 +1,7 @@
 import os
 
 os.environ["APP_ENV"] = "test"
-for name in ("GROQ_API_KEY", "CEREBRAS_API_KEY", "INVITE_CODE", "DB_HOST", "REDIS_HOST"):
+for name in ("GROQ_API_KEY", "GEMINI_API_KEY", "INVITE_CODE", "DB_HOST", "REDIS_HOST"):
     os.environ.pop(name, None)
 
 import pytest
@@ -17,7 +17,7 @@ def fresh_state(monkeypatch):
     """Every test starts with an empty in-memory store and cache and no model keys."""
     monkeypatch.setattr(main, "store", store.MemStore())
     monkeypatch.setattr(main, "cache", cache.LocalCache())
-    for name in ("GROQ_API_KEY", "CEREBRAS_API_KEY", "INVITE_CODE"):
+    for name in ("GROQ_API_KEY", "GEMINI_API_KEY", "INVITE_CODE"):
         monkeypatch.delenv(name, raising=False)
 
 
