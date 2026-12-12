@@ -12,4 +12,4 @@ check() { # name base_url key model
     | jq '{reply: .choices[0].message.content, model: .model, error: .error}'
 }
 check groq "${GROQ_BASE_URL:-https://api.groq.com/openai/v1}" "${GROQ_API_KEY:-}" "${GROQ_MODEL:-openai/gpt-oss-120b}"
-check gemini "${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}" "${GEMINI_API_KEY:-}" "${GEMINI_MODEL:-gemini-flash-latest}"
+check gemini "${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}" "${GEMINI_API_KEY:-}" "${GEMINI_MODEL:-gemini-3.5-flash-lite}"

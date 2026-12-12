@@ -54,7 +54,7 @@ def providers() -> list[Provider]:
             "gemini",
             os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai"),
             "GEMINI_API_KEY",
-            os.getenv("GEMINI_MODEL", "gemini-flash-latest"),
+            os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
         ),
     ]
     return [p for p in all_providers if p.key]
