@@ -110,9 +110,9 @@ unset HOOK APP
 ```
 Model keys for Ada (free tiers; one shared secret for all environments). Check them first with `scripts/check-llm.sh`:
 ```bash
-read -rsp "Groq key: " G; echo; read -rsp "Cerebras key (optional): " C; echo
+read -rsp "Groq key: " G; echo; read -rsp "Gemini key (optional): " M; echo
 aws secretsmanager put-secret-value --secret-id chatbot/llm \
-  --secret-string "{\"GROQ_API_KEY\":\"$G\",\"CEREBRAS_API_KEY\":\"$C\"}"; unset G C
+  --secret-string "{\"GROQ_API_KEY\":\"$G\",\"GEMINI_API_KEY\":\"$M\"}"; unset G M
 ```
 With no key the app runs in labelled demo mode, and the staging and production smoke checks fail on purpose so a missing key is noticed. Version 2 details: [docs/09-v2-build-day.md](09-v2-build-day.md).
 

@@ -34,7 +34,7 @@ push to `main` → scans and tests → build, smoke test, scan, SBOM, sign → E
 docker compose up --build
 # http://localhost:8000
 ```
-Ada runs in clearly labelled demo mode with no model key. For live replies add a free key to a `.env` file next to `docker-compose.yml`: `GROQ_API_KEY=...` (and optionally `CEREBRAS_API_KEY=...`). Compose starts Postgres and Valkey, runs the migration, then the app. Check keys and model names first with `scripts/check-llm.sh`.
+Ada runs in clearly labelled demo mode with no model key. For live replies add a free key to a `.env` file next to `docker-compose.yml`: `GROQ_API_KEY=...` (and optionally `GEMINI_API_KEY=...`). Compose starts Postgres and Valkey, runs the migration, then the app. Check keys and model names first with `scripts/check-llm.sh`.
 
 **Ada** is a single responsive page: create an account, chat, and she remembers the conversation. Under each reply a small receipt shows which provider and model answered and how long it took. Accounts use scrypt-hashed passwords and a signed HttpOnly session cookie; each user's chat window and rate limits live under their own Valkey keys.
 

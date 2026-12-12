@@ -264,7 +264,7 @@ Part (b): rotate the key (09 drill 3(b); it keeps your other provider keys).
 - 📸 `11-test4-leak/08-secret-rotated.png` (ExternalSecret `SecretSynced` and the rollout finished; no key values on screen)
 - Revoke the old key in the provider console, then curl with the old key. 📸 `11-test4-leak/09-old-key-401.png` (blur the key you type, or use `<OLD>` in the command text).
 - Chat with Ada again. 📸 `11-test4-leak/10-ada-after-rotation.png`
-If Groq is not your provider, rotate whichever key Ada is actually using (Mistral: `MISTRAL_API_KEY`) and say which.
+If Groq is not your provider, rotate whichever key Ada is actually using (Gemini: `GEMINI_API_KEY`) and say which.
 ```bash
 ./scripts/push-evidence.sh "drill 3: leaked key and rotation"
 ```

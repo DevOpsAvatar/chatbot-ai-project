@@ -11,7 +11,7 @@ Postgres and Valkey). The AWS day has not happened yet, so nothing below is clai
 
 | Area | Version 1 | Version 2 | Proven by |
 |---|---|---|---|
-| App | One shared reply cache, no accounts, fake or paid model | **Ada**: sign-up and sign-in, per-user memory and cache keys, free OpenAI-compatible models (Groq, then Cerebras as fallback) | local tests, drill 9 and the recording |
+| App | One shared reply cache, no accounts, fake or paid model | **Ada**: sign-up and sign-in, per-user memory and cache keys, free OpenAI-compatible models (Groq, then Gemini as fallback) | local tests, drill 9 and the recording |
 | Deployment reliability | Green pipeline while a pod crash-looped | Post-sync smoke check in the cluster, a production gate in CI that waits for the new version, automatic rollback | drill 4 |
 | Secrets | Scan ran, merge button still enabled | Branch protection requires `secrets-scan`, `test`, `iac-scan`; leaked-key rotation drill | drill 3 |
 | High availability | Load test hit a dead port-forward | Load test through the public CloudFront URL, signed in, with timestamped failures | drill 1 |
@@ -28,7 +28,7 @@ accounts or clusters. See "If this were a real product" in [decisions](03-decisi
 
 ## Before the day (about an hour, no AWS cost)
 1. `terraform version` must be 1.11 or newer. Run `terraform fmt -recursive terraform` and `terraform -chdir=terraform validate` after `init`.
-2. Create free keys at Groq and Cerebras. Check them: `GROQ_API_KEY=... CEREBRAS_API_KEY=... ./scripts/check-llm.sh`. It prints the model names each key accepts; if a default model name is wrong, set `GROQ_MODEL` / `CEREBRAS_MODEL` (or edit `app/llm.py`).
+2. Create free keys at Groq (console.groq.com) and Google AI Studio (aistudio.google.com/apikey). Check them: `GROQ_API_KEY=... GEMINI_API_KEY=... ./scripts/check-llm.sh`. It prints the model names each key accepts; if a default model name is wrong, set `GROQ_MODEL` / `GEMINI_MODEL` (or edit `app/llm.py`).
 3. Try Ada locally: put `GROQ_API_KEY=...` in a `.env` file, run `docker compose up --build`, open http://localhost:8000.
 4. Run the tests with real backends: `docker compose up -d db redis`, then `TEST_DB_HOST=localhost TEST_REDIS_HOST=localhost pytest`.
 5. Use a stable network (not a phone hotspot) and run `./scripts/preflight.sh`.
@@ -49,9 +49,9 @@ Plan for about 9 hours including breaks, and about $10 to $15 of AWS spend at th
 ## Setup differences from version 1
 - Model keys: `chatbot/llm` (shared by all environments) replaces the per-environment OpenAI secrets.
   ```bash
-  read -rsp "Groq key: " G; echo; read -rsp "Cerebras key (optional): " C; echo
+  read -rsp "Groq key: " G; echo; read -rsp "Gemini key (optional): " M; echo
   aws secretsmanager put-secret-value --secret-id chatbot/llm \
-    --secret-string "{\"GROQ_API_KEY\":\"$G\",\"CEREBRAS_API_KEY\":\"$C\"}"; unset G C
+    --secret-string "{\"GROQ_API_KEY\":\"$G\",\"GEMINI_API_KEY\":\"$M\"}"; unset G M
   ```
   To require an invite code at sign-up, add `"INVITE_CODE":"your-code"` to that JSON.
 - After the edge stage, set the repository variable the production gate needs:

@@ -102,7 +102,7 @@ Version 1 used `dynamodb_table`; version 2 switched to `use_lockfile = true`, wh
 ### Application
 | Choice | Why | Trade-off |
 |---|---|---|
-| Free OpenAI-compatible models: Groq first, Cerebras as fallback | no card, no paid plan, the existing `openai` client only needs a different base URL; two providers means one rate limit does not take Ada down | free tiers change and have no SLA; small per-minute token limits, so only the last 10 messages are sent as context; prompts go to a third party, so no real personal data |
+| Free OpenAI-compatible models: Groq first, Gemini as fallback | no card, no paid plan, the existing `openai` client only needs a different base URL; two providers means one rate limit does not take Ada down | free tiers change and have no SLA; small per-minute token limits, so only the last 10 messages are sent as context; prompts go to a third party, so no real personal data |
 | Accounts in the app: scrypt password hashes, signed session cookie (HttpOnly, SameSite=Lax, Secure outside local runs) | free, no extra service, easy to demo and test | sessions are stateless, so logging out removes the cookie but cannot revoke a stolen one before it expires (7 days). Amazon Cognito is the managed alternative |
 | Per-user keys in Valkey (`u:<id>:ctx`, `u:<id>:rl:...`), conversation window of 10 messages, 24 hour expiry | one person's context can never reach another; version 1 shared replies across everyone by message hash | the cache is a convenience: if it is empty, context is rebuilt from Postgres |
 | Rate limits per user (20 a minute, 200 a day) and per address for sign-up and sign-in | protects the free model quota and slows password guessing | counters fail open if Valkey is down, so an outage never locks people out |
