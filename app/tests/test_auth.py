@@ -86,8 +86,11 @@ def test_invite_code_gates_signup(client, monkeypatch):
     assert client.post("/api/auth/signup", json={**body, "invite": "letmein"}).status_code == 201
 
 
-def test_login_attempts_are_throttled(client, make_user):
+def test_login_attempts_are_throttled(client, make_user, monkeypatch):
     make_user("brute@example.com")
+    # Freeze the clock mid-minute: the limiter counts per calendar minute, so seven fast attempts that
+    # straddled a minute boundary used to land in two buckets and never hit the limit (flaky test).
+    monkeypatch.setattr(main.time, "time", lambda: 1_800_000_030.0)
     codes = [client.post("/api/auth/login", json={"email": "brute@example.com", "password": "wrong password"}).status_code
              for _ in range(7)]
     assert codes[:5] == [401] * 5 and 429 in codes[5:]
