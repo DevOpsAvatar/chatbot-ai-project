@@ -106,6 +106,7 @@ Found while running Ada on a laptop with Docker Compose, before any AWS spend.
 | Login throttle test made deterministic | `test_login_attempts_are_throttled` failed once: seven attempts straddled a minute boundary (four in one minute, three in the next), so no counter passed the limit of 5. The limiter counts per calendar minute (a fixed window) | The test now freezes the clock. The real trade-off: a fixed window allows up to twice the limit across a boundary. A sliding window would be the later improvement |
 | Shell variables beat `.env` in Docker Compose | A test with a deliberately bad Groq key still returned Groq answers, because keys exported earlier with `set -a; . ./.env` take priority over `.env`. After clearing them, Groq returned `401` as intended | Load keys for a one-off check inside a subshell `( set -a; . ./.env; ... )`, or `unset` them afterwards |
 | Integration tests need the database port and the local admin password | The tests failed with connection refused, then with a password error. Compose does not publish the database or cache ports, and the tests default to the CI password | A local-only `docker-compose.override.yml` (kept out of git) publishes the ports, and the run uses `TEST_DB_ADMIN_PASSWORD=local-admin-only`. All 42 tests then passed |
+| Fallback proven locally | With a deliberately bad Groq key, Groq returned `401` and Ada still answered through Gemini (`01-local/04-fallback-groq-to-gemini.png`) | A fallback is only real once you have broken the primary on purpose and watched it take over |
 
 ## Version 2 decisions
 
