@@ -10,9 +10,9 @@ LOG=${2:-k6-node-run2.log}
 ZONE=${ZONE:-us-east-1a}
 
 READY=$(kubectl get nodes --no-headers | grep -c ' Ready ' || true)
-[ "$READY" -ge 2 ] || { echo "STOP: need 2 Ready nodes, found $READY"; exit 1; }
+[ "$READY" = 2 ] || { echo "STOP: need exactly 2 Ready nodes (one per zone), found $READY. Wait for the autoscaler to settle."; exit 1; }
 [ "$(curl -s -m 10 "$URL/api/ready" | jq -r .status)" = ok ] || { echo "STOP: /api/ready is not ok"; exit 1; }
-BAD=$(kubectl -n chatbot-prod get pods --no-headers | grep -vc ' Running ' || true)
+BAD=$(kubectl -n chatbot-prod get pods --no-headers | grep -v -E ' (Running|Completed) ' | wc -l)  # finished Job pods are fine
 [ "$BAD" = 0 ] || { echo "STOP: some prod pods are not Running"; exit 1; }
 
 echo "Starting k6 (8 minutes), log: $LOG"
