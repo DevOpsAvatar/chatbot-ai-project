@@ -20,7 +20,7 @@ spec:
     - to: # database and cache subnets
         - ipBlock: { cidr: 10.0.48.0/24 }
         - ipBlock: { cidr: 10.0.49.0/24 }
-      ports: [{ port: 5433 }, { port: 6379 }]
+      ports: [{ port: 5432 }, { port: 6379 }]
 ---
 # The migration Job needs the database and DNS, nothing else
 apiVersion: networking.k8s.io/v1
