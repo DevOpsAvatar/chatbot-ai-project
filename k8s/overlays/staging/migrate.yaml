@@ -40,7 +40,7 @@ spec:
         cloudwatch.aws.amazon.com/auto-annotate-dotnet: "false"
     spec:
       restartPolicy: Never
-      serviceAccountName: chatbot
+      serviceAccountName: default # the app's own ServiceAccount does not exist yet during PreSync
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
