@@ -30,16 +30,17 @@ export const options = {
 
 export function setup() {
   const sessions = [];
-  const run = Date.now();
   for (let i = 0; i < USERS; i++) {
-    const email = `k6-${i}-${run}@example.com`;
+    const email = `k6-load-${i}@example.com`; // fixed, so later runs log in instead of signing up again
     const body = JSON.stringify({ name: `k6 ${i}`, email, password: 'k6-load-test-password' });
     let res = http.post(`${BASE}/api/auth/signup`, body, { headers: JSON_HEADERS });
     if (res.status !== 201) {
       res = http.post(`${BASE}/api/auth/login`, body, { headers: JSON_HEADERS });
     }
     if (res.status !== 200 && res.status !== 201) {
-      throw new Error(`could not sign in test user ${i}: ${res.status} ${res.body}`);
+      throw new Error(`could not sign in test user ${i}: ${res.status} ${res.body}. ` +
+        'If sign-up was refused (429), this address has used its 5 sign-ups this hour (UTC): wait for the next hour ' +
+        'and run again. The accounts are created once and reused after that.');
     }
     sessions.push(res.cookies['ada_session'][0].value);
   }
