@@ -13,9 +13,9 @@ This is the version 2 retry of [test 3 from version 1](10-test3-threat-report.md
 | Part | Result |
 |---|---|
 | WAF blocks both probes (criterion 1) | **Pass** |
-| `secret-read` alarm fires (criterion 2) | **Pass on the alarm; the 5 minute timing is not proven** (see below) |
+| `secret-read` alarm fires (criterion 2) | **Pass**: `ALARM` at 19:41:35 UTC, 1 minute 42 seconds after the probe at 19:39:53 UTC |
 | `pod-exec` alarm fires (criterion 2) | **Fail on the first run, pass after a fix and a retest** |
-| Alert email received (criterion 2) | **Pass for `pod-exec`** (email received at 21:11 Lagos time, matching the alarm at 20:11:03 UTC). **Not verified for `secret-read`** |
+| Alert email received (criterion 2) | **Pass for both alarms** (`secret-read` email at 20:41 Lagos time, `pod-exec` email at 21:11, each matching its alarm timestamp) |
 | `privileged-pod` alarm (criterion 3) | Stayed `OK`; the pod was refused before it was created |
 
 ## What happened, in order
@@ -24,20 +24,20 @@ This is the version 2 retry of [test 3 from version 1](10-test3-threat-report.md
 **Fix to access.** The allowed address list was updated (`aws eks update-cluster-config`, then `my_ip_cidr` in the tfvars file).
 
 **Attempt 2 (retest, 2026-12-13 19:39:53 UTC).** Both WAF probes returned 403 within a second of each other. `kubectl exec` printed `probe` and the secret read printed `secret/chatbot-env`, so both reached the cluster. The hostNetwork pod was refused by the cluster's Pod Security `restricted` policy.
-- The `secret-read` alarm reached `ALARM`. It was checked once at about 1 minute (still `OK`) and next at about 7 minutes (`ALARM`); no check was made in between, so whether it fired inside the 5 minute window was not measured.
+- The `secret-read` alarm reached `ALARM` at 19:41:35 UTC, 1 minute 42 seconds after the probe, which is inside the 5 minute window. The AWS email says so (`OK -> ALARM`, "Threshold Crossed: 1 datapoint [1.0 (13/12/26 19:40:00)]") and arrived at 20:41 Lagos time. It was first noticed on a check about 7 minutes after the probe, which is why it looked late at the time; the email timestamp shows it was not. The alarm had returned to `OK` by 19:47:35 UTC, as its normal one minute window.
 - The `pod-exec` alarm did **not** fire, and a second exec (`probe3`) also did not fire it.
 
 **Fix to the alarm and retest.** The `pod-exec` filter only matched the audit verb `create`. It was widened to `create` or `get` (a commonly seen difference: newer `kubectl` opens `exec` over a WebSocket, which the API server can record as `get`). After the filter was applied with a targeted `terraform apply`, another exec was run (`probe4`) and the alarm went to `ALARM` at 2026-12-13 20:11:03 UTC, about 1 to 2 minutes later. The alert email from AWS Notifications (`no-reply@sns.amazonaws.com`) arrived in the same minute: state change `OK -> ALARM`, "Threshold Crossed: 1 datapoint [2.0 (13/12/26 20:10:00)] was greater than or equal to the threshold (1.0)", timestamp 20:11:03 UTC. I did not read the raw audit events to confirm which verb the earlier exec calls carried, so the verb explanation is the most likely cause, supported by the fix working, and is not directly proven.
 
 ## Evidence
-`docs/screenshots/10-test3-threat/`: `00-baseline-alarms.png`, `01-waf-blocks.png`, `01b-waf-blocks-retest.png`, `02-probe-commands.png`, `03-alarms-in-alarm.png`, `04-alert-email.png` (the `pod-exec` alarm email, account ID blurred), `05-waf-sampled-requests.png`, `05b-waf-rule-labels.png`. No email for the `secret-read` alarm was captured, so that one is recorded as not verified.
+`docs/screenshots/10-test3-threat/`: `00-baseline-alarms.png`, `01-waf-blocks.png`, `01b-waf-blocks-retest.png`, `02-probe-commands.png`, `03-alarms-in-alarm.png`, `04-alert-email.png` (the `pod-exec` alarm email) and `04b-alert-email-secret-read.png` (the `secret-read` alarm email), both with the account ID blurred, `05-waf-sampled-requests.png`, `05b-waf-rule-labels.png`.
 
 ## Findings
 1. The detection path works end to end for secret reads and, after the fix, for exec: audit log, metric filter, alarm, SNS topic.
 2. A pattern that looks right can silently match nothing. The exec alarm was wrong for the client used, and it only showed up by running a real probe. A detection that has never been tested should be assumed not to work.
 3. The `privileged-pod` alarm stayed `OK` because the Pod Security `restricted` policy refused the pod before it existed. This is a preventive control working, and it means that alarm only catches a hostNetwork pod that was actually admitted.
 4. The operator's changing public IP locked `kubectl` out of the cluster mid-drill. The access model (one allowed address on a public endpoint) is fragile for a laptop on a mobile network.
-5. The 5 minute timing for `secret-read` and the email for that alarm were not measured. The first needs a check every minute during the window; the second needs a check of the inbox and the SNS delivery log. The `pod-exec` alarm and its email were both seen within about 1 to 2 minutes of the probe.
+5. Both alarms fired and both emails arrived within about 2 minutes of their probes (`secret-read`: 1 min 42 s; `pod-exec`: about 1 to 2 min). The AWS email timestamps are the reliable record, because a manual check of the alarm table can lag behind the real transition.
 6. The `terraform plan` shows pending changes unrelated to this drill (9 in-place changes, including the OIDC provider thumbprint). The filter was applied with a targeted apply and the rest was left for later.
 
 ## What I would do in production
