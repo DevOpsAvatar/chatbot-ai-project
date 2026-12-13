@@ -6,6 +6,8 @@ set -euo pipefail
 ENV=$1
 IMAGE=$2
 SOURCE=$(git rev-parse HEAD)
+# Always leave the workspace on the source commit, so later CI steps still find scripts/
+trap 'git checkout -q --detach "$SOURCE" 2>/dev/null || true' EXIT
 git config user.name github-actions
 git config user.email github-actions@users.noreply.github.com
 
