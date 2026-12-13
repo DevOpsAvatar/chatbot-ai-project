@@ -41,7 +41,8 @@ locals {
   audit_log_group = module.eks.cloudwatch_log_group_name
   audit_detections = {
     pod-exec = {
-      pattern = "{ ($.objectRef.resource = \"pods\") && ($.objectRef.subresource = \"exec\") && ($.verb = \"create\") }"
+      # Newer kubectl opens exec over a WebSocket, which the API server records as verb "get", older clients use "create".
+      pattern = "{ ($.objectRef.resource = \"pods\") && ($.objectRef.subresource = \"exec\") && (($.verb = \"create\") || ($.verb = \"get\")) }"
       desc    = "Someone opened a shell (kubectl exec) in a pod"
     }
     secret-read = {
