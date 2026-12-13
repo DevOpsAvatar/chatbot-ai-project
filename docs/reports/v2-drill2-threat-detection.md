@@ -15,7 +15,7 @@ This is the version 2 retry of [test 3 from version 1](10-test3-threat-report.md
 | WAF blocks both probes (criterion 1) | **Pass** |
 | `secret-read` alarm fires (criterion 2) | **Pass on the alarm; the 5 minute timing is not proven** (see below) |
 | `pod-exec` alarm fires (criterion 2) | **Fail on the first run, pass after a fix and a retest** |
-| Alert email received (criterion 2) | **Not verified** in this session |
+| Alert email received (criterion 2) | **Pass for `pod-exec`** (email received at 21:11 Lagos time, matching the alarm at 20:11:03 UTC). **Not verified for `secret-read`** |
 | `privileged-pod` alarm (criterion 3) | Stayed `OK`; the pod was refused before it was created |
 
 ## What happened, in order
@@ -27,17 +27,17 @@ This is the version 2 retry of [test 3 from version 1](10-test3-threat-report.md
 - The `secret-read` alarm reached `ALARM`. It was checked once at about 1 minute (still `OK`) and next at about 7 minutes (`ALARM`); no check was made in between, so whether it fired inside the 5 minute window was not measured.
 - The `pod-exec` alarm did **not** fire, and a second exec (`probe3`) also did not fire it.
 
-**Fix to the alarm and retest.** The `pod-exec` filter only matched the audit verb `create`. It was widened to `create` or `get` (a commonly seen difference: newer `kubectl` opens `exec` over a WebSocket, which the API server can record as `get`). After the filter was applied with a targeted `terraform apply`, another exec was run (`probe4`) and the alarm went to `ALARM` at 2026-12-13 20:11:03 UTC, about 1 to 2 minutes later. I did not read the raw audit events to confirm which verb the earlier exec calls carried, so the verb explanation is the most likely cause, supported by the fix working, and is not directly proven.
+**Fix to the alarm and retest.** The `pod-exec` filter only matched the audit verb `create`. It was widened to `create` or `get` (a commonly seen difference: newer `kubectl` opens `exec` over a WebSocket, which the API server can record as `get`). After the filter was applied with a targeted `terraform apply`, another exec was run (`probe4`) and the alarm went to `ALARM` at 2026-12-13 20:11:03 UTC, about 1 to 2 minutes later. The alert email from AWS Notifications (`no-reply@sns.amazonaws.com`) arrived in the same minute: state change `OK -> ALARM`, "Threshold Crossed: 1 datapoint [2.0 (13/12/26 20:10:00)] was greater than or equal to the threshold (1.0)", timestamp 20:11:03 UTC. I did not read the raw audit events to confirm which verb the earlier exec calls carried, so the verb explanation is the most likely cause, supported by the fix working, and is not directly proven.
 
 ## Evidence
-`docs/screenshots/10-test3-threat/`: `00-baseline-alarms.png`, `01-waf-blocks.png`, `01b-waf-blocks-retest.png`, `02-probe-commands.png`, `03-alarms-in-alarm.png`, `05-waf-sampled-requests.png`, `05b-waf-rule-labels.png`. No alert-email screenshot was captured, so email delivery is recorded as not verified.
+`docs/screenshots/10-test3-threat/`: `00-baseline-alarms.png`, `01-waf-blocks.png`, `01b-waf-blocks-retest.png`, `02-probe-commands.png`, `03-alarms-in-alarm.png`, `04-alert-email.png` (the `pod-exec` alarm email, account ID blurred), `05-waf-sampled-requests.png`, `05b-waf-rule-labels.png`. No email for the `secret-read` alarm was captured, so that one is recorded as not verified.
 
 ## Findings
 1. The detection path works end to end for secret reads and, after the fix, for exec: audit log, metric filter, alarm, SNS topic.
 2. A pattern that looks right can silently match nothing. The exec alarm was wrong for the client used, and it only showed up by running a real probe. A detection that has never been tested should be assumed not to work.
 3. The `privileged-pod` alarm stayed `OK` because the Pod Security `restricted` policy refused the pod before it existed. This is a preventive control working, and it means that alarm only catches a hostNetwork pod that was actually admitted.
 4. The operator's changing public IP locked `kubectl` out of the cluster mid-drill. The access model (one allowed address on a public endpoint) is fragile for a laptop on a mobile network.
-5. The 5 minute timing for `secret-read` and the email delivery were not measured. The first needs a check every minute during the window; the second needs a check of the inbox and the SNS delivery log.
+5. The 5 minute timing for `secret-read` and the email for that alarm were not measured. The first needs a check every minute during the window; the second needs a check of the inbox and the SNS delivery log. The `pod-exec` alarm and its email were both seen within about 1 to 2 minutes of the probe.
 6. The `terraform plan` shows pending changes unrelated to this drill (9 in-place changes, including the OIDC provider thumbprint). The filter was applied with a targeted apply and the rest was left for later.
 
 ## What I would do in production
