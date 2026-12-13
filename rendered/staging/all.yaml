@@ -132,7 +132,7 @@ spec:
         envFrom:
         - secretRef:
             name: chatbot-env
-        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:70d2035cdfaed354e2bd8b9fcb968485de28af5f
+        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:eefa58c12726864f1da5d3816efe920e80fbea51
         lifecycle:
           preStop:
             sleep:
@@ -218,7 +218,7 @@ spec:
         envFrom:
         - secretRef:
             name: chatbot-migrate
-        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:70d2035cdfaed354e2bd8b9fcb968485de28af5f
+        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:eefa58c12726864f1da5d3816efe920e80fbea51
         name: migrate
         resources:
           limits:
@@ -285,7 +285,7 @@ spec:
         envFrom:
         - secretRef:
             name: chatbot-env
-        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:70d2035cdfaed354e2bd8b9fcb968485de28af5f
+        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:eefa58c12726864f1da5d3816efe920e80fbea51
         name: smoke
         resources:
           limits:
@@ -447,7 +447,7 @@ metadata:
 spec:
   egress:
   - ports:
-    - port: 5432
+    - port: 5433
     - port: 6379
     to:
     - ipBlock:
