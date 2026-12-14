@@ -7,9 +7,6 @@ spec:
     spec:
       containers:
         - name: chatbot
-          resources:
-            limits:
-              memory: 10Mi
           env:
             - { name: APP_ENV, value: prod }
 ---
