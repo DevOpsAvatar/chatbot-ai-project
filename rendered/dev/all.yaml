@@ -138,7 +138,7 @@ spec:
         envFrom:
         - secretRef:
             name: chatbot-env
-        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:0676aefbbd695bd3a7a604ab78a29f6973f0ea39
+        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:56b9a67b9e0f74b47f2cd75d4d85dc2da7746d33
         lifecycle:
           preStop:
             sleep:
@@ -228,7 +228,7 @@ spec:
         envFrom:
         - secretRef:
             name: chatbot-env
-        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:0676aefbbd695bd3a7a604ab78a29f6973f0ea39
+        image: 074498783051.dkr.ecr.us-east-1.amazonaws.com/chatbot-ai:56b9a67b9e0f74b47f2cd75d4d85dc2da7746d33
         name: smoke
         resources:
           limits:
