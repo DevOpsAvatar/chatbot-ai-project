@@ -29,7 +29,7 @@
 - `docs/screenshots/11-test4-leak/06-pr-merge-blocked.png` (CI failure blocking merge)
 - `docs/screenshots/11-test4-leak/08-secret-rotated.png` (ExternalSecret synced / Pods rolling)
 - `docs/screenshots/11-test4-leak/09-old-key-401.png` (Old key rejected by provider)
-- `docs/screenshots/11-test4-leak/10-ada-after-rotation.png` (Ada working with new key)
+- `docs/screenshots/11-test4-leak/10-ada-after-rotating.png` (Ada working with new key)
 
 ## Conclusion
 **PASS.** The CI pipeline successfully blocks leaked keys. The External Secrets Operator successfully rotated the production key with zero downtime, and the old key was successfully revoked.

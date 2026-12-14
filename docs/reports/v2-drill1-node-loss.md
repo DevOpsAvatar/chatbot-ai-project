@@ -13,8 +13,8 @@ This is the version 2 retry of [test 2 from version 1](09-test2-az-report.md), w
 | Criterion | Result | Evidence |
 |---|---|---|
 | 1. Under 5% failed | **Pass**: 0.33% of requests (5 of 1504), 0.13% of checks (2 of 1498) | `09-test2-az/03-k6-node-summary.png` |
-| 2. Last failure within 120 s of termination | **PENDING**: the two logged failures were both at 02:38:59.513 UTC (error window 0 s). Termination time: TBD UTC, so the gap is TBD s. | `04-failure-windows.png`, `02-node-terminated.png` |
-| 3. Replacement node Ready within 10 minutes | **PENDING**: the node watch shows the replacement and an extra node Ready about 76 s after they appeared. Exact time: TBD. | `02-node-terminated.png`, node watch output |
+| 2. Last failure within 120 s of termination | **Not determined**: the two logged failures were both at 02:38:59.513 UTC (error window 0 s), but the termination time was not recorded (the screenshots show node ages, not clock times), so the gap cannot be calculated. | `04-failure-windows.png`, `02-node-terminated.png` |
+| 3. Replacement node Ready within 10 minutes | **Partly shown**: in the node watch the replacement nodes were Ready 14 to 61 seconds after they first appeared. The time from termination to first appearing was not recorded, so the full 10-minute window is not proven. | `02-node-terminated.png` |
 
 Raw numbers: 1,504 requests, 5 counted failed by k6, 2 logged as real errors (`/api/me`, same instant). Slowest request 3.34 s, p(95) 416 ms.
 
@@ -27,6 +27,7 @@ Raw numbers: 1,504 requests, 5 counted failed by k6, 2 logged as real errors (`/
 - Small load (4 virtual users, about 3 requests per second) from a single address.
 - 5 failures were counted by k6 but only 2 were logged as errors; the other 3 are most likely rate-limited chat responses (HTTP 429), which the test accepts. Unconfirmed until `grep FAIL k6-node-run2.log` is checked.
 
-## Still to do
-- Fill the termination time and the gap for criterion 2, and the Ready time for criterion 3, from the screenshots.
-- Run B (database failover) is reported separately.
+## Not captured
+- The termination time, so criterion 2's gap and criterion 3's full window are not determined. `scripts/node-drill.sh` printed it, but it was not saved.
+- The `grep FAIL k6-node-run2.log` check on the three failures k6 counted but did not log.
+- Run B (database failover) has no version 2 report. `04-rds-failover-events.png` and `05-app-reachable-after-failover.png` in `09-test2-az/` are from version 1 (9 December), not from this run.
