@@ -147,7 +147,7 @@ jobs:
           fi
           ./scripts/verify-deploy.sh "${{ vars.PROD_URL }}" "${{ github.sha }}" 600
       - name: Roll back production automatically
-        if: steps.verify.outcome == 'failure'
+        if: failure() && steps.verify.outcome == 'failure'
         run: ./scripts/rollback.sh prod
 
   notify:
