@@ -4,8 +4,26 @@ Version 1 (8 to 9 December 2026) proved the platform and left some tests unprove
 app and the controls, then repeats the weak drills. **Every drill below has its pass criteria written
 before it runs.** If a drill fails, the report says so; the criteria are not edited afterwards.
 
-Status: the application and platform code are written and tested locally (42 tests, including a real
-Postgres and Valkey). The AWS day has not happened yet, so nothing below is claimed as proven.
+Status: **run on AWS from 12 December 2026 and torn down afterwards.** Nine drills were run; the results table below links each report. Version 1 stays documented as it was.
+
+## Results
+Pass criteria were written before each run and not edited afterwards.
+
+| Drill | Result | Report |
+|---|---|---|
+| 1 Node loss under load | Partly proven: 5 of 1504 requests failed (0.33%) with a node terminated; the termination time was not recorded, and the database failover run was not repeated in version 2 | [report](reports/v2-drill1-node-loss.md) |
+| 2 Threat detection | Pass after a fix: WAF blocked both probes; secret-read alarm fired 1 min 42 s after the probe; the pod-exec alarm failed first (filter only matched the audit verb `create`), then passed | [report](reports/v2-drill2-threat-detection.md) |
+| 3 Leaked key | Pass: scan failed the pull request, rotation reached production, old key returned 401 | [report](reports/drill-3-report.md) |
+| 4 Bad release | Pass: health gate failed the release, rollback ran, no 502 or 503 seen | [report](reports/drill-4-report.md) |
+| 5 Unsigned image | Pass: unsigned image refused, signed image admitted | [report](reports/drill-5-report.md) |
+| 6 Autoscaling | Pass: a node was added for pending pods and removed afterwards; timings not recorded | [report](reports/drill-6-report.md) |
+| 7 Staging data | Pass: application login cannot drop, create or update; a staging-only fault broke staging while dev passed and production was not promoted | [report](reports/13-drill7-staging-data-report.md) |
+| 8 Log delivery | Pass: a request id was found in CloudWatch on the first search | [report](reports/v2-drill8-log-delivery.md) |
+| 9 Ada | Partly proven: context kept and a second user isolated; the observability screenshots are from version 1 | [report](reports/drill-9-report.md) |
+
+Defects the drills found and fixed: the pod-exec alarm filter, an automatic rollback step that could never have run, and a promote script that left the workflow on the wrong branch.
+
+Not proven: a real zone outage (a node was terminated, not a zone), the termination time in drill 1, HTTPS on the edge, GuardDuty, and separate clusters. CI cannot see staging, so a person reads ArgoCD before approving production.
 
 ## What changed from version 1
 
