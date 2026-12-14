@@ -11,7 +11,7 @@ Written before the drill (from `docs/09-v2-build-day.md`) and not edited afterwa
 ## Result
 | Criterion | Result |
 |---|---|
-| (a) application login is limited to rows | <!--PART_A_VERDICT--> (section 1) |
+| (a) application login is limited to rows | **Pass** (section 1) |
 | (b) staging catches the fault, production is not promoted | Passed, with two honest limits (sections 3 and 4) |
 
 The revert also exposed two bugs in the production deploy job. They are described in section 6 and are fixed.
@@ -30,7 +30,14 @@ for sql in ["SELECT count(*) FROM messages", "DROP TABLE messages", "CREATE TABL
 PY
 ```
 Output (run after staging was healthy again; the post-deploy smoke job lines are included because that job signs in, chats and saves a message, which exercises write access through the application itself):
-<!--PART_A_OUTPUT-->
+```
+21:41:28   (UTC, from the screenshot)
+ALLOWED : SELECT count(*) FROM messages
+REFUSED : DROP TABLE messages -> InsufficientPrivilege
+REFUSED : CREATE TABLE evil (id int) -> InsufficientPrivilege
+REFUSED : UPDATE users SET name = 'x' -> InsufficientPrivilege
+```
+Transcribed from `17-staging-data/01-role-privileges.png`. The check ran against the running staging pod `chatbot-54f85796d9-69g6z`. It shows the read allowed and the three schema or user-table changes refused. It does not show that the application can write messages; that is exercised by the smoke Job (sign-in, chat, save).
 Nothing is committed by this check: the connection is closed without a commit, so even an unexpected `ALLOWED` would have been rolled back.
 
 ## 2. Part (b): break
