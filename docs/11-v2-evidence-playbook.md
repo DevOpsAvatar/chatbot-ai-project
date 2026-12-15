@@ -164,7 +164,8 @@ curl -i "$URL/?q=<script>alert(1)</script>"
 
 AWS console → EC2 → Target groups → the prod target group → Targets healthy. 📸 `06-edge/04-target-group-healthy.png`
 ```bash
-./scripts/verify-deploy.sh "$URL"
+SHA=$(git log origin/deploy -1 --format=%s -- rendered/prod | sed "s/.*: //")   # the commit now deployed to prod
+./scripts/verify-deploy.sh "$URL" "$SHA"
 ```
 📸 `05-pipeline-gitops/08-verify-deploy.png`
 

@@ -210,7 +210,8 @@ gh variable set PROD_URL --body "$URL"
 ```
 Open `$URL` in a browser: sign up and chat with Ada. Test the gate by hand:
 ```bash
-./scripts/verify-deploy.sh "$URL"
+SHA=$(git log origin/deploy -1 --format=%s -- rendered/prod | sed "s/.*: //")   # the commit now deployed to prod
+./scripts/verify-deploy.sh "$URL" "$SHA"
 ```
 Optional ZAP scan: `gh workflow run dast -f url=$URL` (only your own site).
 

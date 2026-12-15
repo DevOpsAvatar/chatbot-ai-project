@@ -14,7 +14,7 @@
 ### Part A: The Bad Release
 - **Action:** The production memory limit was intentionally changed to `10Mi` in `k8s/overlays/prod/deployment-patch.yaml` and merged to `main`.
 - **Observation:** Upon deployment, the new pod immediately failed to start due to an Out-Of-Memory (OOM) error and entered a `CrashLoopBackOff`. The two old, healthy pods remained running.
-- **Evidence:** `docs/screenshots/12-test5-k8s/02-crashloop.png` and `03-describe-oomkilled.png`
+- **Evidence:** not captured in this run. `12-test5-k8s/01-crashloop.png` is from version 1 (9 December), not this drill.
 
 ### Part B: The Health Gate & Rollback
 - **Observation:** The GitHub Actions `deploy-prod` job ran the "Verify production" step. It polled the application for 600 seconds (10 minutes). Because the new version was crashing, the polling failed and the step turned red.

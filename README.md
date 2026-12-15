@@ -4,7 +4,7 @@ An AI chatbot (FastAPI) on a two-AZ AWS platform with GitOps, DevSecOps controls
 
 ![Architecture](docs/architecture/architecture.gif)
 
-**Status:** version 1 was built on AWS on 8 December 2026 and torn down; its drills are written up honestly, including what they did not prove. **Version 2** (Ada with sign-in, per-user memory and a free live model; a health-gated, auto-rollback pipeline; Kyverno signature checks; staging data layer; autoscaling) is written and tested locally. Its AWS day, and the retried drills, are planned in [docs/09-v2-build-day.md](docs/09-v2-build-day.md) and have **not** been run yet.
+**Status:** version 1 was built on AWS on 8 to 9 December 2026 and torn down; its drills are written up honestly, including what they did not prove. **Version 2** was built and run on AWS from 12 December 2026 and torn down afterwards: Ada with sign-in, per-user memory and a free live model; a health-gated, auto-rollback pipeline; Kyverno signature checks; a staging data layer; autoscaling. Nine drills were run with pass criteria fixed in advance: seven passed (one only after a fix) and two are partly proven. See the [drill results](docs/09-v2-build-day.md#results) and the [reports](docs/reports/). The final bill is added to [Cost](docs/05-cost.md) once it settles.
 
 ## Stack
 Terraform, VPC, EKS, ECR, ALB, CloudFront, WAF, RDS PostgreSQL, ElastiCache (Valkey), Secrets Manager, External Secrets, ArgoCD, GitHub Actions, SonarQube Cloud, Trivy, gitleaks, cosign, Prometheus, Grafana, CloudWatch audit-log alarms, Slack, Gmail, k6.
